@@ -45,13 +45,15 @@ button {
 }
 
 .app-shell {
-  max-width: 1040px;
+  width: 100%;
+  max-width: 1200px;
   height: 100dvh;
   margin: 0 auto;
-  padding: 8px 12px 10px;
+  padding: max(6px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(6px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
+  overflow: hidden;
 }
 
 /* Top Bar */
@@ -60,12 +62,13 @@ button {
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 8px;
-  background: rgba(255, 255, 255, 0.92);
+  gap: 6px;
+  background: rgba(255, 255, 255, 0.94);
   border: 2px solid #ffffff;
-  border-radius: 18px;
-  padding: 6px 12px;
-  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.08);
+  border-radius: 15px;
+  padding: 4px 10px;
+  box-shadow: 0 3px 10px rgba(15, 23, 42, 0.07);
+  flex-shrink: 0;
 }
 
 .brand {
@@ -166,12 +169,13 @@ button {
 .hud-panel {
   background: rgba(255, 255, 255, 0.95);
   border: 2px solid #ffffff;
-  border-radius: var(--radius-lg);
-  padding: 8px 14px;
-  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.07);
+  border-radius: 16px;
+  padding: 6px 12px;
+  box-shadow: 0 3px 10px rgba(15, 23, 42, 0.06);
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 4px;
+  flex-shrink: 0;
 }
 
 .mission-row {
@@ -356,17 +360,17 @@ button {
 /* Interactive Tower Stage */
 .tower-stage {
   position: relative;
-  flex: 1 1 auto;
-  min-height: 230px;
-  background: linear-gradient(180deg, #bae6fd 0%, #e0f2fe 68%, #bbf7d0 68%, #86efac 100%);
+  flex: 1 1 0;
+  min-height: 0;
+  background: linear-gradient(180deg, #bae6fd 0%, #e0f2fe 74%, #bbf7d0 74%, #86efac 100%);
   border: 3px solid #ffffff;
-  border-radius: 24px;
+  border-radius: 20px;
   box-shadow: inset 0 4px 16px rgba(14, 116, 144, 0.1), 0 6px 18px rgba(15, 23, 42, 0.08);
   display: flex;
   align-items: stretch;
   justify-content: center;
   overflow: hidden;
-  padding: 10px 14px 12px;
+  padding: 8px 10px 8px;
   transition: box-shadow 0.18s ease, border-color 0.18s ease;
 }
 
@@ -1079,12 +1083,13 @@ button {
 .tray-panel {
   background: rgba(255, 255, 255, 0.95);
   border: 2px solid #ffffff;
-  border-radius: 22px;
-  padding: 8px 12px 12px;
-  box-shadow: 0 -2px 14px rgba(15, 23, 42, 0.06);
+  border-radius: 18px;
+  padding: 6px 10px 8px;
+  box-shadow: 0 -2px 12px rgba(15, 23, 42, 0.06);
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
+  flex-shrink: 0;
 }
 
 .tray-header {
@@ -1312,105 +1317,212 @@ button {
 /* Mobile Responsive Tuning */
 @media (max-width: 640px) {
   .app-shell {
-    padding: 6px 8px 8px;
-    gap: 6px;
-  }
-
-  .topbar {
-    padding: 5px 8px;
-    gap: 6px;
-  }
-
-  .brand-title {
-    font-size: 1.02rem;
-  }
-
-  .seg-btn {
-    padding: 5px 8px;
-    font-size: 0.75rem;
-  }
-
-  .hud-panel {
-    padding: 6px 10px;
+    padding: max(4px, env(safe-area-inset-top)) max(5px, env(safe-area-inset-right)) max(5px, env(safe-area-inset-bottom)) max(5px, env(safe-area-inset-left));
     gap: 4px;
   }
 
-  .mission-prompt {
-    font-size: 0.9rem;
+  .topbar {
+    padding: 4px 6px;
+    gap: 4px;
+    border-radius: 12px;
   }
 
-  .equation-main {
-    font-size: 1.05rem;
+  .brand-title {
+    display: none;
   }
 
-  .meter-panel {
-    width: 54px;
-    left: 8px;
+  .brand-icon {
+    font-size: 1.25rem;
   }
 
-  .total-number {
-    font-size: 1.15rem;
+  .topbar-controls {
+    flex: 1;
+    justify-content: space-between;
+    gap: 4px;
   }
 
-  .tower-center {
-    max-width: 240px;
-    margin-left: 34px;
+  .seg-btn {
+    padding: 5px 7px;
+    font-size: 0.72rem;
   }
 
-  .tower-base {
-    width: 190px;
+  .stat-pill {
+    padding: 3px 7px;
+    font-size: 0.78rem;
   }
 
-  .sticker-strip {
-    top: 8px;
-    right: 8px;
+  .icon-pill {
+    width: 30px;
+    height: 30px;
+    font-size: 0.88rem;
   }
 
-  .sticker-slot {
-    width: 24px;
-    height: 24px;
-    font-size: 0.82rem;
+  .hud-panel {
+    padding: 5px 8px;
+    gap: 3px;
+    border-radius: 12px;
   }
 
-  .rule-chip {
-    font-size: 0.7rem;
+  .mission-badge {
+    font-size: 0.68rem;
     padding: 2px 7px;
   }
 
+  .mission-prompt {
+    font-size: 0.82rem;
+  }
+
+  .goal-card {
+    padding: 2px 9px;
+    border-radius: 10px;
+  }
+
+  .goal-value {
+    font-size: 1.2rem;
+  }
+
+  .equation-main {
+    font-size: 0.98rem;
+  }
+
+  .stack-breakdown {
+    display: none;
+  }
+
+  .coach-row {
+    min-height: 0;
+  }
+
+  .coach-message {
+    font-size: 0.76rem;
+  }
+
+  .tower-stage {
+    border-radius: 16px;
+    padding: 6px 6px 6px;
+  }
+
+  .meter-panel {
+    width: 48px;
+    left: 6px;
+    top: 8px;
+    bottom: 8px;
+  }
+
+  .total-number {
+    font-size: 1.1rem;
+  }
+
+  .tower-center {
+    max-width: 280px;
+    margin-left: 38px;
+  }
+
+  .tower-base {
+    width: 220px;
+  }
+
+  .sticker-strip {
+    top: 6px;
+    right: 6px;
+  }
+
+  .sticker-slot {
+    width: 22px;
+    height: 22px;
+    font-size: 0.76rem;
+  }
+
+  .tray-panel {
+    padding: 5px 7px 6px;
+    gap: 5px;
+    border-radius: 14px;
+  }
+
+  .tray-instructions {
+    display: none;
+  }
+
+  .tray-header {
+    justify-content: flex-end;
+  }
+
+  .block-tray {
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    overflow-x: auto;
+    gap: 6px;
+    padding-bottom: 2px;
+    scrollbar-width: none;
+  }
+
+  .block-tray::-webkit-scrollbar {
+    display: none;
+  }
+
   .tray-block {
-    min-width: 52px;
-    height: 52px;
-    padding: 4px 7px;
+    flex: 1 0 54px;
+    min-width: 54px;
+    height: 50px;
+    padding: 4px 6px;
   }
 
   .tray-block-num {
-    font-size: 1.18rem;
+    font-size: 1.15rem;
+  }
+
+  .parade-panel {
+    gap: 5px;
   }
 
   .parade-shelf {
     justify-content: flex-start;
-    gap: 5px;
-    padding: 5px 6px 4px;
-  }
-
-  .parade-mini-btn {
-    min-width: 36px;
+    gap: 4px;
     padding: 4px 5px 3px;
   }
 
+  .parade-mini-btn {
+    min-width: 34px;
+    padding: 3px 4px 2px;
+  }
+
   .cube-builder-grid {
+    gap: 7px;
+    padding: 10px;
+  }
+
+  .parade-tray {
     gap: 6px;
-    padding: 9px;
+  }
+
+  .color-swatch-bar {
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    overflow-x: auto;
+    width: 100%;
+    padding: 2px 2px 4px;
+    scrollbar-width: none;
+  }
+
+  .color-swatch-bar::-webkit-scrollbar {
+    display: none;
   }
 
   .color-swatch {
-    width: 30px;
-    height: 30px;
+    flex: 0 0 32px;
+    width: 32px;
+    height: 32px;
     border-radius: 8px;
   }
 
   .swatch-hole {
     width: 10px;
     height: 10px;
+  }
+
+  .parade-tray-actions {
+    gap: 6px;
+    width: 100%;
+    justify-content: space-between;
   }
 }

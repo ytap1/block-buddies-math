@@ -82,15 +82,16 @@ function getMathLinkColor(colorId) {
 
 function getBlockDimensions(value, blockCount) {
   const isMobile = window.innerWidth <= 640;
-  const baseWidth = isMobile ? 156 : 196;
-  const extraWidth = Math.min(value * 4, 36);
-  // Keep blocks compact enough when tower has many blocks
-  const compactFactor = blockCount >= 7 ? 0.84 : blockCount >= 5 ? 0.92 : 1;
-  const baseHeight = isMobile ? 38 : 42;
-  const height = Math.round((baseHeight + Math.min(value, 6) * 2.5) * compactFactor);
+  const stageHeight = els.towerStage.clientHeight || (isMobile ? 380 : 480);
+  const baseWidth = isMobile ? 182 : 230;
+  const extraWidth = Math.min(value * 5, 42);
+  // Dynamically fit stack height nicely inside the tall maximized stage
+  const availableHeight = Math.max(200, stageHeight - 62);
+  const idealHeight = Math.floor(availableHeight / Math.max(4, Math.min(blockCount + 1, 7)));
+  const height = Math.max(isMobile ? 38 : 44, Math.min(64, idealHeight + Math.min(value, 4)));
   return {
     width: `${baseWidth + extraWidth}px`,
-    height: `${Math.max(34, height)}px`
+    height: `${height}px`
   };
 }
 
@@ -462,14 +463,17 @@ function renderParadeGrid() {
   const cells = paradeState.shapes[num];
   const filledCount = getParadeCount(paradeState, num);
 
-  // Size cubes to fit comfortably even for tall 1x7 column on mobile
-  const isMobile = window.innerWidth <= 640;
-  let cubeSize = isMobile ? 42 : 48;
-  if (shape.rows >= 7) {
-    cubeSize = isMobile ? 28 : 34;
-  } else if (shape.rows >= 5) {
-    cubeSize = isMobile ? 34 : 40;
-  }
+  // Dynamically scale MathLink cubes to fill the available builder area boldly
+  const stageHeight = els.towerStage.clientHeight || 420;
+  const stageWidth = els.towerStage.clientWidth || 360;
+  const shelfHeight = els.paradeShelf.offsetHeight || 56;
+  const availableHeight = Math.max(180, stageHeight - shelfHeight - 78);
+  const availableWidth = Math.max(180, stageWidth - 52);
+  const gap = window.innerWidth <= 640 ? 7 : 9;
+
+  const maxByHeight = Math.floor((availableHeight - gap * (shape.rows - 1)) / shape.rows);
+  const maxByWidth = Math.floor((availableWidth - gap * (shape.cols - 1)) / shape.cols);
+  const cubeSize = Math.max(34, Math.min(84, maxByHeight, maxByWidth));
 
   els.cubeBuilderGrid.replaceChildren();
   els.cubeBuilderGrid.style.gridTemplateColumns = `repeat(${shape.cols}, ${cubeSize}px)`;
@@ -553,6 +557,11 @@ function renderHud() {
   els.paradePanel.classList.toggle('hidden', !isParadeMode);
   els.blockTray.classList.toggle('hidden', isParadeMode);
   els.paradeTray.classList.toggle('hidden', !isParadeMode);
+  const trayHeader = document.querySelector('.tray-header');
+  if (trayHeader) {
+    trayHeader.classList.toggle('hidden', isParadeMode);
+  }
+  els.stickerStrip.classList.toggle('hidden', isParadeMode);
 
   for (const btn of els.diffBtns) {
     const active = btn.dataset.difficulty === state.difficulty;
