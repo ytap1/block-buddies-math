@@ -463,19 +463,32 @@ function renderParadeGrid() {
   const cells = paradeState.shapes[num];
   const filledCount = getParadeCount(paradeState, num);
 
-  // Dynamically scale MathLink cubes to fill the available builder area boldly
+  // Dynamically scale connecting cubes to fit strictly inside the builder area without overlapping the shelf
+  const builderArea = els.cubeBuilderGrid.parentElement;
+  const areaHeight = builderArea ? builderArea.clientHeight : 0;
+  const areaWidth = builderArea ? builderArea.clientWidth : 0;
   const stageHeight = els.towerStage.clientHeight || 420;
   const stageWidth = els.towerStage.clientWidth || 360;
-  const shelfHeight = els.paradeShelf.offsetHeight || 56;
-  const availableHeight = Math.max(180, stageHeight - shelfHeight - 78);
-  const availableWidth = Math.max(180, stageWidth - 52);
-  const gap = window.innerWidth <= 640 ? 7 : 9;
+  const shelfHeight = els.paradeShelf.offsetHeight || 72;
+  const captionHeight = els.paradeShapeCaption.offsetHeight || 30;
+  const gridChromeHeight = 32; // grid padding + border + top stud clearance
 
+  const availableHeight =
+    areaHeight > 0
+      ? Math.max(120, areaHeight - captionHeight - gridChromeHeight - 16)
+      : Math.max(120, stageHeight - shelfHeight - captionHeight - gridChromeHeight - 36);
+  const availableWidth =
+    areaWidth > 0
+      ? Math.max(140, areaWidth - 44)
+      : Math.max(140, stageWidth - 52);
+
+  const gap = window.innerWidth <= 640 ? 6 : 8;
   const maxByHeight = Math.floor((availableHeight - gap * (shape.rows - 1)) / shape.rows);
   const maxByWidth = Math.floor((availableWidth - gap * (shape.cols - 1)) / shape.cols);
-  const cubeSize = Math.max(34, Math.min(84, maxByHeight, maxByWidth));
+  const cubeSize = Math.max(22, Math.min(82, maxByHeight, maxByWidth));
 
   els.cubeBuilderGrid.replaceChildren();
+  els.cubeBuilderGrid.style.gap = `${gap}px`;
   els.cubeBuilderGrid.style.gridTemplateColumns = `repeat(${shape.cols}, ${cubeSize}px)`;
   els.cubeBuilderGrid.style.setProperty('--cube-size', `${cubeSize}px`);
 
