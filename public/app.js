@@ -2,7 +2,16 @@ import {
   BLOCK_PALETTE,
   DIFFICULTIES,
   STICKER_REWARDS,
+  MATHLINK_COLORS,
+  CUBE_SHAPES,
+  PARADE_NUMBERS,
   createInitialState,
+  createParadeState,
+  getParadeCount,
+  selectParadeNumber,
+  toggleParadeCube,
+  fillParadeShape,
+  clearParadeShape,
   stackBlock,
   breakBlock,
   clearTower,
@@ -15,6 +24,7 @@ import { soundBox } from './audio.js';
 
 const els = {
   modeQuestBtn: document.getElementById('mode-quest-btn'),
+  modeParadeBtn: document.getElementById('mode-parade-btn'),
   modeSandboxBtn: document.getElementById('mode-sandbox-btn'),
   diffBtns: Array.from(document.querySelectorAll('.diff-btn')),
   starsCount: document.getElementById('stars-count'),
@@ -31,6 +41,8 @@ const els = {
   coachMessage: document.getElementById('coach-message'),
   nextPuzzleBtn: document.getElementById('next-puzzle-btn'),
   towerStage: document.getElementById('tower-stage'),
+  meterPanel: document.querySelector('.meter-panel'),
+  towerCenter: document.querySelector('.tower-center'),
   stickerStrip: document.getElementById('sticker-strip'),
   towerTotalValue: document.getElementById('tower-total-value'),
   totalReadout: document.querySelector('.total-readout'),
@@ -43,6 +55,15 @@ const els = {
   towerStack: document.getElementById('tower-stack'),
   emptyTowerHint: document.getElementById('empty-tower-hint'),
   fxLayer: document.getElementById('fx-layer'),
+  paradePanel: document.getElementById('parade-panel'),
+  paradeShelf: document.getElementById('parade-shelf'),
+  cubeBuilderGrid: document.getElementById('cube-builder-grid'),
+  paradeShapeCaption: document.getElementById('parade-shape-caption'),
+  paradeTray: document.getElementById('parade-tray'),
+  colorSwatchBar: document.getElementById('color-swatch-bar'),
+  paradeFillBtn: document.getElementById('parade-fill-btn'),
+  paradeClearBtn: document.getElementById('parade-clear-btn'),
+  paradeNextBtn: document.getElementById('parade-next-btn'),
   surpriseBtn: document.getElementById('surprise-btn'),
   resetRoundBtn: document.getElementById('reset-round-btn'),
   clearTowerBtn: document.getElementById('clear-tower-btn'),
@@ -50,8 +71,14 @@ const els = {
 };
 
 let state = createInitialState({ mode: 'quest', difficulty: 'sprout' });
+let paradeState = createParadeState({ activeNumber: 3, selectedColorId: 'purple' });
+let isParadeMode = false;
 let roundSnapshotChallenge = state.challenge;
 let suppressNextTrayClick = false;
+
+function getMathLinkColor(colorId) {
+  return MATHLINK_COLORS.find((c) => c.id === colorId) || MATHLINK_COLORS[0];
+}
 
 function getBlockDimensions(value, blockCount) {
   const isMobile = window.innerWidth <= 640;
@@ -358,13 +385,174 @@ function renderStickers() {
   }
 }
 
+function renderColorSwatches() {
+  els.colorSwatchBar.replaceChildren();
+  for (const swatch of MATHLINK_COLORS) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = `color-swatch${paradeState.selectedColorId === swatch.id ? ' active' : ''}`;
+    btn.setAttribute('aria-label', `${swatch.name} cube color`);
+    btn.setAttribute('aria-pressed', String(paradeState.selectedColorId === swatch.id));
+    btn.style.setProperty('--swatch-color', swatch.color);
+    btn.style.setProperty('--swatch-shadow', swatch.shadow);
+    btn.style.setProperty('--swatch-hole', swatch.hole);
+
+    const hole = document.createElement('span');
+    hole.className = 'swatch-hole';
+    hole.setAttribute('aria-hidden', 'true');
+    btn.appendChild(hole);
+
+    btn.addEventListener('click', () => {
+      paradeState = { ...paradeState, selectedColorId: swatch.id };
+      soundBox.playStack(2, 2);
+      renderColorSwatches();
+    });
+
+    els.colorSwatchBar.appendChild(btn);
+  }
+}
+
+function renderParadeShelf() {
+  els.paradeShelf.replaceChildren();
+  for (const num of PARADE_NUMBERS) {
+    const shape = CUBE_SHAPES[num];
+    const cells = paradeState.shapes[num];
+    const filledCount = getParadeCount(paradeState, num);
+    const isComplete = filledCount === num;
+    const isActive = paradeState.activeNumber === num;
+
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = `parade-mini-btn${isActive ? ' active' : ''}${isComplete ? ' done' : ''}`;
+    btn.setAttribute('role', 'tab');
+    btn.setAttribute('aria-selected', String(isActive));
+    btn.setAttribute('aria-label', `Shape ${num} (${shape.label}), ${filledCount} of ${num} filled`);
+
+    const miniGrid = document.createElement('div');
+    miniGrid.className = 'parade-mini-grid';
+    miniGrid.style.gridTemplateColumns = `repeat(${shape.cols}, 7px)`;
+
+    for (let i = 0; i < num; i += 1) {
+      const dot = document.createElement('span');
+      const colorId = cells[i];
+      dot.className = `parade-mini-dot${colorId ? ' filled' : ''}`;
+      if (colorId) {
+        dot.style.background = getMathLinkColor(colorId).color;
+      }
+      miniGrid.appendChild(dot);
+    }
+
+    const label = document.createElement('span');
+    label.className = 'parade-mini-label';
+    label.textContent = isComplete ? `${num}⭐` : String(num);
+
+    btn.append(miniGrid, label);
+    btn.addEventListener('click', () => {
+      paradeState = selectParadeNumber(paradeState, num);
+      soundBox.playStack(num, 1);
+      render();
+    });
+    els.paradeShelf.appendChild(btn);
+  }
+}
+
+function renderParadeGrid() {
+  const num = paradeState.activeNumber;
+  const shape = CUBE_SHAPES[num];
+  const cells = paradeState.shapes[num];
+  const filledCount = getParadeCount(paradeState, num);
+
+  // Size cubes to fit comfortably even for tall 1x7 column on mobile
+  const isMobile = window.innerWidth <= 640;
+  let cubeSize = isMobile ? 42 : 48;
+  if (shape.rows >= 7) {
+    cubeSize = isMobile ? 28 : 34;
+  } else if (shape.rows >= 5) {
+    cubeSize = isMobile ? 34 : 40;
+  }
+
+  els.cubeBuilderGrid.replaceChildren();
+  els.cubeBuilderGrid.style.gridTemplateColumns = `repeat(${shape.cols}, ${cubeSize}px)`;
+  els.cubeBuilderGrid.style.setProperty('--cube-size', `${cubeSize}px`);
+
+  cells.forEach((colorId, index) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.dataset.index = String(index);
+
+    if (colorId) {
+      const palette = getMathLinkColor(colorId);
+      btn.className = 'mathlink-cube filled';
+      btn.style.setProperty('--cube-color', palette.color);
+      btn.style.setProperty('--cube-shadow', palette.shadow);
+      btn.style.setProperty('--cube-hole', palette.hole);
+      btn.setAttribute('aria-label', `${palette.name} cube. Tap to break and subtract 1`);
+
+      const hole = document.createElement('span');
+      hole.className = 'cube-hole';
+      hole.setAttribute('aria-hidden', 'true');
+      btn.appendChild(hole);
+    } else {
+      btn.className = 'mathlink-cube empty';
+      btn.textContent = '+';
+      btn.setAttribute('aria-label', `Empty spot. Tap to snap a cube and add 1`);
+    }
+
+    btn.addEventListener('click', () => {
+      const rect = btn.getBoundingClientRect();
+      const result = toggleParadeCube(paradeState, num, index, paradeState.selectedColorId);
+      if (!result.changed) return;
+
+      paradeState = result.paradeState;
+      if (result.actionType === 'add') {
+        const addedCount = getParadeCount(paradeState, num);
+        soundBox.playStack(1, addedCount);
+        const stageRect = els.towerStage.getBoundingClientRect();
+        spawnFloatingLabel(
+          rect.left - stageRect.left + rect.width / 2,
+          rect.top - stageRect.top + rect.height / 2,
+          '+1',
+          'is-add'
+        );
+      } else {
+        const removedPalette = getMathLinkColor(result.removedColorId);
+        spawnBreakParticles(rect, removedPalette, 1);
+        soundBox.playBreak();
+      }
+
+      if (result.justCompleted) {
+        state = { ...state, stars: state.stars + 1, streak: state.streak + 1 };
+        setTimeout(() => soundBox.playWin(), 120);
+      }
+
+      triggerEquationPop();
+      render();
+    });
+
+    els.cubeBuilderGrid.appendChild(btn);
+  });
+
+  els.paradeShapeCaption.textContent = `${shape.label} = ${num} (${filledCount} / ${num})`;
+}
+
 function renderHud() {
   // Top buttons state
-  const isQuest = state.mode === 'quest';
+  const isQuest = !isParadeMode && state.mode === 'quest';
+  const isSandbox = !isParadeMode && state.mode === 'sandbox';
+
   els.modeQuestBtn.classList.toggle('active', isQuest);
   els.modeQuestBtn.setAttribute('aria-pressed', String(isQuest));
-  els.modeSandboxBtn.classList.toggle('active', !isQuest);
-  els.modeSandboxBtn.setAttribute('aria-pressed', String(!isQuest));
+  els.modeParadeBtn.classList.toggle('active', isParadeMode);
+  els.modeParadeBtn.setAttribute('aria-pressed', String(isParadeMode));
+  els.modeSandboxBtn.classList.toggle('active', isSandbox);
+  els.modeSandboxBtn.setAttribute('aria-pressed', String(isSandbox));
+
+  // Toggle stage & tray visibility
+  els.meterPanel.classList.toggle('hidden', isParadeMode);
+  els.towerCenter.classList.toggle('hidden', isParadeMode);
+  els.paradePanel.classList.toggle('hidden', !isParadeMode);
+  els.blockTray.classList.toggle('hidden', isParadeMode);
+  els.paradeTray.classList.toggle('hidden', !isParadeMode);
 
   for (const btn of els.diffBtns) {
     const active = btn.dataset.difficulty === state.difficulty;
@@ -374,6 +562,49 @@ function renderHud() {
 
   els.starsCount.textContent = String(state.stars);
   els.streakCount.textContent = String(state.streak);
+
+  if (isParadeMode) {
+    const num = paradeState.activeNumber;
+    const shape = CUBE_SHAPES[num];
+    const count = getParadeCount(paradeState, num);
+    const done = count === num;
+
+    els.missionBadge.textContent = `Cube Line-Up • ${shape.label}`;
+    els.missionBadge.className = 'mission-badge kind-parade';
+    els.missionPrompt.textContent = done
+      ? `${num} is complete! Tap any cube to break it off (−1)!`
+      : `Snap cubes to build ${num} in a ${shape.label} shape!`;
+    els.goalCard.classList.remove('hidden');
+    els.goalValue.textContent = String(num);
+    els.resetRoundBtn.classList.add('hidden');
+    els.surpriseBtn.classList.add('hidden');
+    els.clearTowerBtn.classList.add('hidden');
+    els.nextPuzzleBtn.classList.add('hidden');
+    els.winBanner.classList.add('hidden');
+
+    const pAction = paradeState.lastAction;
+    els.equationCard.className = 'equation-card';
+    if (pAction.type === 'add') {
+      els.equationCard.classList.add('tone-add');
+      els.equationActionTag.textContent = 'SNAPPED +';
+    } else if (pAction.type === 'subtract' || pAction.type === 'clear') {
+      els.equationCard.classList.add('tone-subtract');
+      els.equationActionTag.textContent = 'BROKEN −';
+    } else {
+      els.equationActionTag.textContent = 'SHAPE';
+    }
+    els.equationMain.textContent = pAction.equationText;
+    els.stackBreakdown.textContent = pAction.stackExpression;
+
+    const needed = num - count;
+    els.coachMessage.className = `coach-message tone-${done ? 'win' : 'add'}`;
+    els.coachMessage.textContent = done
+      ? `Awesome ${shape.label} buddy! Pick another number above or tap cubes to subtract!`
+      : `Need ${needed} more ${needed === 1 ? 'cube' : 'cubes'} to fill ${num}!`;
+    return;
+  }
+
+  els.clearTowerBtn.classList.remove('hidden');
 
   // Mission row
   if (isQuest && state.challenge) {
@@ -460,18 +691,61 @@ function renderHud() {
 function render(towerOpts = {}) {
   renderHud();
   renderStickers();
-  renderTower(towerOpts);
+  if (isParadeMode) {
+    renderParadeShelf();
+    renderParadeGrid();
+    renderColorSwatches();
+  } else {
+    renderTower(towerOpts);
+  }
 }
 
 // Event Listeners
 els.modeQuestBtn.addEventListener('click', () => {
+  isParadeMode = false;
   state = setMode(state, 'quest');
   roundSnapshotChallenge = state.challenge;
   render();
 });
 
+els.modeParadeBtn.addEventListener('click', () => {
+  isParadeMode = true;
+  render();
+});
+
 els.modeSandboxBtn.addEventListener('click', () => {
+  isParadeMode = false;
   state = setMode(state, 'sandbox');
+  render();
+});
+
+els.paradeFillBtn.addEventListener('click', () => {
+  const num = paradeState.activeNumber;
+  const wasDone = paradeState.completedNumbers.includes(num);
+  paradeState = fillParadeShape(paradeState, num);
+  soundBox.playWin();
+  if (!wasDone) {
+    state = { ...state, stars: state.stars + 1, streak: state.streak + 1 };
+  }
+  triggerEquationPop();
+  render();
+});
+
+els.paradeClearBtn.addEventListener('click', () => {
+  const num = paradeState.activeNumber;
+  if (getParadeCount(paradeState, num) > 0) {
+    soundBox.playBreak();
+  }
+  paradeState = clearParadeShape(paradeState, num);
+  triggerEquationPop();
+  render();
+});
+
+els.paradeNextBtn.addEventListener('click', () => {
+  const idx = PARADE_NUMBERS.indexOf(paradeState.activeNumber);
+  const nextNum = PARADE_NUMBERS[(idx + 1) % PARADE_NUMBERS.length];
+  paradeState = selectParadeNumber(paradeState, nextNum);
+  soundBox.playStack(nextNum, 1);
   render();
 });
 
@@ -558,7 +832,13 @@ window.addEventListener('keydown', (e) => {
   }
 });
 
-window.addEventListener('resize', () => renderTower());
+window.addEventListener('resize', () => {
+  if (isParadeMode) {
+    renderParadeGrid();
+  } else {
+    renderTower();
+  }
+});
 
 // Initial boot
 renderTray();

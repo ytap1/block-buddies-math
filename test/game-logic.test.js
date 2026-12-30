@@ -11,7 +11,13 @@ import {
   generateChallenge,
   getCoachFeedback,
   calculateTotal,
-  formatStackExpression
+  formatStackExpression,
+  CUBE_SHAPES,
+  createParadeState,
+  toggleParadeCube,
+  fillParadeShape,
+  clearParadeShape,
+  getParadeCount
 } from '../public/game-logic.js';
 
 test('stacking blocks adds their numbers and formats addition equations', () => {
@@ -156,4 +162,44 @@ test('mode, difficulty switching, and nextChallenge maintain clean game state', 
   state = nextChallenge(state);
   assert.equal(state.round, prevRound + 1);
   assert.equal(state.completedChallenge, false);
+});
+
+test('MathLink cube shapes match multi-column layouts and snap/break cubes cleanly', () => {
+  assert.deepEqual({ cols: CUBE_SHAPES[4].cols, rows: CUBE_SHAPES[4].rows }, { cols: 2, rows: 2 });
+  assert.deepEqual({ cols: CUBE_SHAPES[6].cols, rows: CUBE_SHAPES[6].rows }, { cols: 2, rows: 3 });
+  assert.deepEqual({ cols: CUBE_SHAPES[7].cols, rows: CUBE_SHAPES[7].rows }, { cols: 1, rows: 7 });
+  assert.deepEqual({ cols: CUBE_SHAPES[8].cols, rows: CUBE_SHAPES[8].rows }, { cols: 2, rows: 4 });
+  assert.deepEqual({ cols: CUBE_SHAPES[9].cols, rows: CUBE_SHAPES[9].rows }, { cols: 3, rows: 3 });
+  assert.deepEqual({ cols: CUBE_SHAPES[10].cols, rows: CUBE_SHAPES[10].rows }, { cols: 2, rows: 5 });
+
+  let parade = createParadeState({ activeNumber: 4, selectedColorId: 'purple' });
+  assert.equal(getParadeCount(parade, 4), 0);
+
+  // Snap 4 cubes one by one (+1 each)
+  for (let i = 0; i < 4; i += 1) {
+    const res = toggleParadeCube(parade, 4, i, 'purple');
+    assert.equal(res.changed, true);
+    assert.equal(res.actionType, 'add');
+    parade = res.paradeState;
+    if (i === 3) {
+      assert.equal(res.justCompleted, true);
+    }
+  }
+  assert.equal(getParadeCount(parade, 4), 4);
+  assert.equal(parade.lastAction.equationText, '3 + 1 = 4');
+  assert.ok(parade.completedNumbers.includes(4));
+
+  // Break one cube off (-1)
+  const broken = toggleParadeCube(parade, 4, 1);
+  assert.equal(broken.actionType, 'subtract');
+  parade = broken.paradeState;
+  assert.equal(getParadeCount(parade, 4), 3);
+  assert.equal(parade.lastAction.equationText, '4 − 1 = 3');
+
+  // Fill 9 (3x3) and clear it
+  parade = fillParadeShape(parade, 9, () => 0.2);
+  assert.equal(getParadeCount(parade, 9), 9);
+  parade = clearParadeShape(parade, 9);
+  assert.equal(getParadeCount(parade, 9), 0);
+  assert.equal(parade.lastAction.equationText, '9 − 9 = 0');
 });

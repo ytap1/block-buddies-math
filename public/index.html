@@ -20,6 +20,9 @@
           <button type="button" id="mode-quest-btn" class="seg-btn active" aria-pressed="true">
             🎯 Quests
           </button>
+          <button type="button" id="mode-parade-btn" class="seg-btn" aria-pressed="false">
+            🧩 Shapes
+          </button>
           <button type="button" id="mode-sandbox-btn" class="seg-btn" aria-pressed="false">
             🎨 Free Build
           </button>
@@ -135,6 +138,19 @@
         </div>
       </div>
 
+      <!-- MathLink Shapes Parade View (3–10 Line-Up) -->
+      <div id="parade-panel" class="parade-panel hidden" aria-label="MathLink Cube Shapes Parade">
+        <div id="parade-shelf" class="parade-shelf" role="tablist" aria-label="Pick a shape from 3 to 10">
+          <!-- Mini lined-up shapes render here -->
+        </div>
+        <div class="parade-builder-area">
+          <div id="cube-builder-grid" class="cube-builder-grid" role="group" aria-label="Snap or break individual MathLink cubes">
+            <!-- Active multi-column cube grid renders here -->
+          </div>
+          <div id="parade-shape-caption" class="parade-shape-caption">2 × 2 = 4</div>
+        </div>
+      </div>
+
       <!-- Particle & Floating Pop Layer -->
       <div id="fx-layer" class="fx-layer" aria-hidden="true"></div>
     </main>
@@ -161,6 +177,23 @@
 
       <div id="block-tray" class="block-tray" role="group" aria-label="Choose a number block to stack">
         <!-- Tray blocks render here -->
+      </div>
+
+      <div id="parade-tray" class="parade-tray hidden" aria-label="Choose cube color and actions">
+        <div id="color-swatch-bar" class="color-swatch-bar" role="group" aria-label="MathLink cube colors">
+          <!-- Color swatches render here -->
+        </div>
+        <div class="parade-tray-actions">
+          <button type="button" id="parade-fill-btn" class="tool-btn parade-fill-btn">
+            🌈 Fill Shape
+          </button>
+          <button type="button" id="parade-clear-btn" class="tool-btn danger-tool">
+            🧹 Clear
+          </button>
+          <button type="button" id="parade-next-btn" class="action-btn next-btn">
+            Next Shape ➔
+          </button>
+        </div>
       </div>
     </footer>
   </div>

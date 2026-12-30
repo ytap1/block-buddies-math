@@ -54,6 +54,219 @@ export const STICKER_REWARDS = [
   { id: 'trophy', emoji: '🏆', name: 'Math Champion' }
 ];
 
+/**
+ * Tactile MathLink / Unifix cube colors matching real connecting cubes.
+ */
+export const MATHLINK_COLORS = [
+  { id: 'purple', color: '#7C3AED', shadow: '#5B21B6', hole: '#4C1D95', name: 'Purple' },
+  { id: 'teal', color: '#059669', shadow: '#047857', hole: '#065F46', name: 'Green' },
+  { id: 'lime', color: '#84CC16', shadow: '#4D7C0F', hole: '#3F6212', name: 'Lime' },
+  { id: 'yellow', color: '#FACC15', shadow: '#CA8A04', hole: '#A16207', name: 'Yellow' },
+  { id: 'orange', color: '#F97316', shadow: '#C2410C', hole: '#9A3412', name: 'Orange' },
+  { id: 'red', color: '#EF4444', shadow: '#B91C1C', hole: '#991B1B', name: 'Red' },
+  { id: 'pink', color: '#F472B6', shadow: '#DB2777', hole: '#BE185D', name: 'Pink' },
+  { id: 'blue', color: '#2563EB', shadow: '#1D4ED8', hole: '#1E3A8A', name: 'Blue' },
+  { id: 'white', color: '#F8FAFC', shadow: '#CBD5E1', hole: '#94A3B8', name: 'White' },
+  { id: 'black', color: '#334155', shadow: '#0F172A', hole: '#020617', name: 'Black' }
+];
+
+/**
+ * Exact multi-column connecting-cube layouts inspired by real play (e.g., 4 = 2x2, 6 = 2x3, 9 = 3x3, 10 = 2x5).
+ */
+export const CUBE_SHAPES = {
+  3: { value: 3, cols: 1, rows: 3, label: '1 × 3' },
+  4: { value: 4, cols: 2, rows: 2, label: '2 × 2' },
+  5: { value: 5, cols: 1, rows: 5, label: '1 × 5' },
+  6: { value: 6, cols: 2, rows: 3, label: '2 × 3' },
+  7: { value: 7, cols: 1, rows: 7, label: '1 × 7' },
+  8: { value: 8, cols: 2, rows: 4, label: '2 × 4' },
+  9: { value: 9, cols: 3, rows: 3, label: '3 × 3' },
+  10: { value: 10, cols: 2, rows: 5, label: '2 × 5' }
+};
+
+export const PARADE_NUMBERS = [3, 4, 5, 6, 7, 8, 9, 10];
+
+export function createParadeState(options = {}) {
+  const shapes = {};
+  for (const n of PARADE_NUMBERS) {
+    shapes[n] = new Array(n).fill(null);
+  }
+  return {
+    activeNumber: PARADE_NUMBERS.includes(options.activeNumber) ? options.activeNumber : 3,
+    selectedColorId: options.selectedColorId || 'purple',
+    shapes,
+    completedNumbers: [],
+    lastAction: {
+      type: 'init',
+      number: 3,
+      previousTotal: 0,
+      newTotal: 0,
+      delta: 0,
+      equationText: 'Tap empty spots to snap cubes (+1)!',
+      stackExpression: '0 of 3 cubes'
+    }
+  };
+}
+
+export function getParadeCount(paradeState, number = paradeState.activeNumber) {
+  const cells = paradeState.shapes[number];
+  if (!cells) return 0;
+  return cells.filter(Boolean).length;
+}
+
+export function selectParadeNumber(paradeState, rawNumber) {
+  const number = Number(rawNumber);
+  if (!CUBE_SHAPES[number]) return paradeState;
+  const count = getParadeCount(paradeState, number);
+  return {
+    ...paradeState,
+    activeNumber: number,
+    lastAction: {
+      type: 'select',
+      number,
+      previousTotal: count,
+      newTotal: count,
+      delta: 0,
+      equationText:
+        count === number
+          ? `${number} is complete! Tap any cube to break (−1)!`
+          : `${count} of ${number}`,
+      stackExpression: `${CUBE_SHAPES[number].label} shape (${count} / ${number} cubes)`
+    }
+  };
+}
+
+export function toggleParadeCube(paradeState, rawNumber, rawIndex, colorId = paradeState.selectedColorId) {
+  const number = Number(rawNumber);
+  const index = Number(rawIndex);
+  const cells = paradeState.shapes[number];
+  if (!cells || !Number.isInteger(index) || index < 0 || index >= cells.length) {
+    return { paradeState, changed: false };
+  }
+
+  const prevCount = getParadeCount(paradeState, number);
+  const nextCells = [...cells];
+  const wasFilled = Boolean(nextCells[index]);
+  let actionType;
+  let delta;
+  let equationText;
+  let newColorId = null;
+
+  if (wasFilled) {
+    nextCells[index] = null;
+    actionType = 'subtract';
+    delta = 1;
+  } else {
+    const validColor = MATHLINK_COLORS.find((c) => c.id === colorId) || MATHLINK_COLORS[0];
+    newColorId = validColor.id;
+    nextCells[index] = newColorId;
+    actionType = 'add';
+    delta = 1;
+  }
+
+  const newCount = nextCells.filter(Boolean).length;
+  equationText =
+    actionType === 'add'
+      ? `${prevCount} + 1 = ${newCount}`
+      : `${prevCount} − 1 = ${newCount}`;
+
+  const nextShapes = {
+    ...paradeState.shapes,
+    [number]: nextCells
+  };
+
+  const completedNumbers = new Set(paradeState.completedNumbers);
+  const justCompleted = !completedNumbers.has(number) && newCount === number;
+  if (newCount === number) {
+    completedNumbers.add(number);
+  }
+
+  const nextState = {
+    ...paradeState,
+    activeNumber: number,
+    shapes: nextShapes,
+    completedNumbers: PARADE_NUMBERS.filter((n) => completedNumbers.has(n)),
+    lastAction: {
+      type: actionType,
+      number,
+      index,
+      colorId: newColorId,
+      previousTotal: prevCount,
+      newTotal: newCount,
+      delta,
+      equationText,
+      stackExpression: `${CUBE_SHAPES[number].label} shape (${newCount} / ${number} cubes)`
+    }
+  };
+
+  return {
+    paradeState: nextState,
+    changed: true,
+    actionType,
+    justCompleted,
+    removedColorId: wasFilled ? cells[index] : null
+  };
+}
+
+export function fillParadeShape(paradeState, rawNumber = paradeState.activeNumber, rng = Math.random) {
+  const number = Number(rawNumber);
+  if (!CUBE_SHAPES[number]) return paradeState;
+  const prevCount = getParadeCount(paradeState, number);
+
+  const nextCells = new Array(number).fill(null).map((_, idx) => {
+    const color = MATHLINK_COLORS[Math.floor((rng() * MATHLINK_COLORS.length + idx) % MATHLINK_COLORS.length)];
+    return color.id;
+  });
+
+  const completedNumbers = new Set(paradeState.completedNumbers);
+  completedNumbers.add(number);
+
+  return {
+    ...paradeState,
+    activeNumber: number,
+    shapes: {
+      ...paradeState.shapes,
+      [number]: nextCells
+    },
+    completedNumbers: PARADE_NUMBERS.filter((n) => completedNumbers.has(n)),
+    lastAction: {
+      type: 'add',
+      number,
+      previousTotal: prevCount,
+      newTotal: number,
+      delta: number - prevCount,
+      equationText:
+        prevCount === 0
+          ? `${number} cubes snapped!`
+          : `${prevCount} + ${Math.max(0, number - prevCount)} = ${number}`,
+      stackExpression: `${CUBE_SHAPES[number].label} shape (${number} / ${number} cubes)`
+    }
+  };
+}
+
+export function clearParadeShape(paradeState, rawNumber = paradeState.activeNumber) {
+  const number = Number(rawNumber);
+  if (!CUBE_SHAPES[number]) return paradeState;
+  const prevCount = getParadeCount(paradeState, number);
+  return {
+    ...paradeState,
+    activeNumber: number,
+    shapes: {
+      ...paradeState.shapes,
+      [number]: new Array(number).fill(null)
+    },
+    lastAction: {
+      type: 'clear',
+      number,
+      previousTotal: prevCount,
+      newTotal: 0,
+      delta: prevCount,
+      equationText: prevCount > 0 ? `${prevCount} − ${prevCount} = 0` : '0',
+      stackExpression: `${CUBE_SHAPES[number].label} shape (0 / ${number} cubes)`
+    }
+  };
+}
+
 export function calculateTotal(blocks) {
   return blocks.reduce((sum, block) => sum + block.value, 0);
 }
