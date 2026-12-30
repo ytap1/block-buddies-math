@@ -64,3 +64,24 @@ test('multi-round quest flow covers addition round, subtraction round, and mixed
   assert.equal(state.completedChallenge, true);
   assert.equal(state.stars, 2);
 });
+
+test('kids-app-design safeguards: touch hygiene, reduced motion, parental gate, offline-only, gentle audio', async () => {
+  const [html, css, audioJs] = await Promise.all([
+    fs.readFile(path.join(PUBLIC_DIR, 'index.html'), 'utf8'),
+    fs.readFile(path.join(PUBLIC_DIR, 'styles.css'), 'utf8'),
+    fs.readFile(path.join(PUBLIC_DIR, 'audio.js'), 'utf8')
+  ]);
+
+  assert.match(css, /prefers-reduced-motion/);
+  assert.match(css, /touch-action:\s*manipulation/);
+  assert.match(css, /-webkit-touch-callout:\s*none/);
+  assert.match(css, /user-select:\s*none/);
+
+  assert.match(html, /id=["']parent-gate-btn["']/);
+  assert.match(html, /id=["']parent-modal["']/);
+  assert.match(html, /id=["']all-done-modal["']/);
+  assert.doesNotMatch(html, /<(link|script)[^>]+(href|src)=["']https?:\/\//i);
+
+  assert.doesNotMatch(audioJs, /'sawtooth'/);
+  assert.match(audioJs, /localStorage/);
+});

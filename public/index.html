@@ -60,6 +60,9 @@
           <button type="button" id="sound-toggle-btn" class="icon-pill" aria-pressed="true" aria-label="Sound effects on">
             🔊
           </button>
+          <button type="button" id="parent-gate-btn" class="icon-pill" aria-label="Grown-ups settings" title="Grown-Ups Only">
+            🔒
+          </button>
         </div>
       </div>
     </header>
@@ -204,6 +207,70 @@
         </div>
       </div>
     </footer>
+  </div>
+
+  <!-- Parental Gate & Grown-Ups Settings Modal -->
+  <div id="parent-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="parent-modal-title">
+    <div class="modal-card">
+      <div id="parent-gate-view">
+        <h2 id="parent-modal-title" class="modal-title">🔒 Grown-Ups Only</h2>
+        <p class="modal-copy">Solve this quick problem to open settings:</p>
+        <div class="parent-math-row">
+          <span id="parent-math-prompt" class="parent-math-prompt">6 × 7 = ?</span>
+          <input id="parent-math-input" class="parent-math-input" type="number" inputmode="numeric" autocomplete="off" aria-label="Answer" />
+        </div>
+        <p id="parent-gate-feedback" class="modal-feedback" aria-live="polite"></p>
+        <div class="modal-actions">
+          <button type="button" id="parent-modal-close" class="tool-btn modal-btn">Close</button>
+          <button type="button" id="parent-math-submit" class="action-btn next-btn modal-btn">Unlock</button>
+        </div>
+      </div>
+
+      <div id="parent-settings-view" class="hidden">
+        <h2 class="modal-title">⚙️ Grown-Ups Settings</h2>
+        <div class="settings-list">
+          <button type="button" id="voice-toggle-btn" class="tool-btn modal-btn settings-toggle" aria-pressed="false">
+            🗣️ Spoken Prompts: Off
+          </button>
+          <button type="button" id="parent-reset-all-btn" class="tool-btn danger-tool modal-btn">
+            🗑️ Reset Saved Stars &amp; Stickers
+          </button>
+        </div>
+        <div class="modal-actions">
+          <button type="button" id="parent-settings-close" class="action-btn next-btn modal-btn">Done</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Natural Stopping Point Modal -->
+  <div id="all-done-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="all-done-title">
+    <div class="modal-card modal-card-center">
+      <div id="all-done-main-view">
+        <div class="all-done-emoji" aria-hidden="true">🌟</div>
+        <h2 id="all-done-title" class="modal-title">All Done!</h2>
+        <p id="all-done-summary" class="modal-copy">You finished 5 puzzles! Great job building!</p>
+        <div class="modal-actions modal-actions-stack">
+          <button type="button" id="all-done-finish-btn" class="action-btn next-btn modal-btn">
+            All Done! 👋
+          </button>
+          <button type="button" id="all-done-play-more-btn" class="tool-btn modal-btn">
+            Play 5 More 🚀
+          </button>
+        </div>
+      </div>
+
+      <div id="all-done-rest-view" class="hidden">
+        <div class="all-done-emoji" aria-hidden="true">🌈</div>
+        <h2 class="modal-title">See You Next Time!</h2>
+        <p class="modal-copy">Your stars and stickers are saved.</p>
+        <div class="modal-actions">
+          <button type="button" id="all-done-resume-btn" class="tool-btn modal-btn">
+            Back to Play
+          </button>
+        </div>
+      </div>
+    </div>
   </div>
 
   <script type="module" src="./app.js"></script>

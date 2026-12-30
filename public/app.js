@@ -68,14 +68,115 @@ const els = {
   surpriseBtn: document.getElementById('surprise-btn'),
   resetRoundBtn: document.getElementById('reset-round-btn'),
   clearTowerBtn: document.getElementById('clear-tower-btn'),
-  blockTray: document.getElementById('block-tray')
+  blockTray: document.getElementById('block-tray'),
+  parentGateBtn: document.getElementById('parent-gate-btn'),
+  parentModal: document.getElementById('parent-modal'),
+  parentGateView: document.getElementById('parent-gate-view'),
+  parentSettingsView: document.getElementById('parent-settings-view'),
+  parentMathPrompt: document.getElementById('parent-math-prompt'),
+  parentMathInput: document.getElementById('parent-math-input'),
+  parentMathSubmit: document.getElementById('parent-math-submit'),
+  parentGateFeedback: document.getElementById('parent-gate-feedback'),
+  parentModalClose: document.getElementById('parent-modal-close'),
+  voiceToggleBtn: document.getElementById('voice-toggle-btn'),
+  parentResetAllBtn: document.getElementById('parent-reset-all-btn'),
+  parentSettingsClose: document.getElementById('parent-settings-close'),
+  allDoneModal: document.getElementById('all-done-modal'),
+  allDoneMainView: document.getElementById('all-done-main-view'),
+  allDoneRestView: document.getElementById('all-done-rest-view'),
+  allDoneSummary: document.getElementById('all-done-summary'),
+  allDonePlayMoreBtn: document.getElementById('all-done-play-more-btn'),
+  allDoneFinishBtn: document.getElementById('all-done-finish-btn'),
+  allDoneResumeBtn: document.getElementById('all-done-resume-btn')
 };
 
-let state = createInitialState({ mode: 'quest', difficulty: 'sprout' });
+const PROGRESS_STORAGE_KEY = 'block-buddies-progress';
+const SESSION_GOAL_PUZZLES = 5;
+
+function loadProgress() {
+  try {
+    const raw = window.localStorage.getItem(PROGRESS_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object') return null;
+    const difficulty = DIFFICULTIES[parsed.difficulty] ? parsed.difficulty : 'sprout';
+    const stars = Number.isFinite(parsed.stars) && parsed.stars >= 0 ? Math.floor(parsed.stars) : 0;
+    const streak = Number.isFinite(parsed.streak) && parsed.streak >= 0 ? Math.floor(parsed.streak) : 0;
+    const unlockedStickers = Array.isArray(parsed.unlockedStickers)
+      ? parsed.unlockedStickers.filter((id) => typeof id === 'string')
+      : [];
+    return { difficulty, stars, streak, unlockedStickers };
+  } catch {
+    return null;
+  }
+}
+
+function saveProgress(currentState) {
+  try {
+    window.localStorage.setItem(
+      PROGRESS_STORAGE_KEY,
+      JSON.stringify({
+        stars: currentState.stars,
+        streak: currentState.streak,
+        unlockedStickers: currentState.unlockedStickers,
+        difficulty: currentState.difficulty
+      })
+    );
+  } catch {
+    // Ignore storage write errors
+  }
+}
+
+function syncSoundToggleUi() {
+  const on = soundBox.enabled;
+  els.soundToggleBtn.textContent = on ? '🔊' : '🔇';
+  els.soundToggleBtn.setAttribute('aria-pressed', String(on));
+  els.soundToggleBtn.setAttribute('aria-label', on ? 'Sound effects on' : 'Sound effects muted');
+}
+
+function syncVoiceToggleUi() {
+  const on = soundBox.isVoiceEnabled();
+  els.voiceToggleBtn.textContent = on ? '🗣️ Spoken Prompts: On' : '🗣️ Spoken Prompts: Off';
+  els.voiceToggleBtn.setAttribute('aria-pressed', String(on));
+}
+
+const savedProgress = loadProgress();
+let state = createInitialState({
+  mode: 'quest',
+  difficulty: savedProgress ? savedProgress.difficulty : 'sprout'
+});
+if (savedProgress) {
+  state = {
+    ...state,
+    stars: savedProgress.stars,
+    streak: savedProgress.streak,
+    unlockedStickers: savedProgress.unlockedStickers
+  };
+}
 let paradeState = createParadeState({ activeNumber: 3, selectedColorId: 'purple' });
 let isParadeMode = false;
 let roundSnapshotChallenge = state.challenge;
 let suppressNextTrayClick = false;
+let sessionQuestsCompleted = 0;
+let isAdvancingPuzzle = false;
+let lastTapAt = 0;
+let parentGateAnswer = 42;
+
+function isRapidActionBlocked(minGapMs = 180) {
+  const now = Date.now();
+  if (now - lastTapAt < minGapMs) return true;
+  lastTapAt = now;
+  return false;
+}
+
+function generateParentGateProblem() {
+  const a = 4 + Math.floor(Math.random() * 6);
+  const b = 4 + Math.floor(Math.random() * 6);
+  parentGateAnswer = a * b;
+  els.parentMathPrompt.textContent = `${a} × ${b} = ?`;
+  els.parentMathInput.value = '';
+  els.parentGateFeedback.textContent = '';
+}
 
 function getMathLinkColor(colorId) {
   return MATHLINK_COLORS.find((c) => c.id === colorId) || MATHLINK_COLORS[0];
@@ -182,7 +283,10 @@ function handleStackBlock(value) {
   triggerEquationPop();
 
   if (!wasCompleted && state.completedChallenge) {
+    sessionQuestsCompleted += 1;
+    saveProgress(state);
     setTimeout(() => soundBox.playWin(), 120);
+    soundBox.speak(`Great job! You made ${state.challenge.target}!`);
   }
 }
 
@@ -203,7 +307,10 @@ function handleBreakBlock(blockId, buttonEl) {
   triggerEquationPop();
 
   if (!wasCompleted && state.completedChallenge) {
+    sessionQuestsCompleted += 1;
+    saveProgress(state);
     setTimeout(() => soundBox.playWin(), 140);
+    soundBox.speak(`Great job! You made ${state.challenge.target}!`);
   }
 }
 
@@ -908,6 +1015,7 @@ els.paradeFillBtn.addEventListener('click', () => {
   soundBox.playWin();
   if (!wasDone) {
     state = { ...state, stars: state.stars + 1, streak: state.streak + 1 };
+    saveProgress(state);
   }
   triggerEquationPop();
   render();
@@ -936,23 +1044,128 @@ for (const btn of els.diffBtns) {
     const diff = btn.dataset.difficulty;
     state = setDifficulty(state, diff);
     roundSnapshotChallenge = state.challenge;
+    saveProgress(state);
     renderTray();
     render();
   });
 }
 
 els.soundToggleBtn.addEventListener('click', () => {
-  const on = soundBox.toggle();
-  els.soundToggleBtn.textContent = on ? '🔊' : '🔇';
-  els.soundToggleBtn.setAttribute('aria-pressed', String(on));
-  els.soundToggleBtn.setAttribute('aria-label', on ? 'Sound effects on' : 'Sound effects muted');
+  soundBox.toggle();
+  syncSoundToggleUi();
 });
 
-function goToNextPuzzle() {
+function openParentModal() {
+  generateParentGateProblem();
+  syncVoiceToggleUi();
+  els.parentGateView.classList.remove('hidden');
+  els.parentSettingsView.classList.add('hidden');
+  els.parentModal.classList.remove('hidden');
+  setTimeout(() => els.parentMathInput.focus(), 50);
+}
+
+function closeParentModal() {
+  els.parentModal.classList.add('hidden');
+}
+
+els.parentGateBtn.addEventListener('click', openParentModal);
+els.parentModalClose.addEventListener('click', closeParentModal);
+els.parentSettingsClose.addEventListener('click', closeParentModal);
+
+els.parentMathSubmit.addEventListener('click', () => {
+  const guess = Number(els.parentMathInput.value.trim());
+  if (Number.isFinite(guess) && guess === parentGateAnswer) {
+    els.parentGateView.classList.add('hidden');
+    els.parentSettingsView.classList.remove('hidden');
+    els.parentGateFeedback.textContent = '';
+  } else {
+    generateParentGateProblem();
+    els.parentGateFeedback.textContent = 'Not quite—try the new one!';
+    els.parentMathInput.focus();
+  }
+});
+
+els.parentMathInput.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    els.parentMathSubmit.click();
+  }
+});
+
+els.voiceToggleBtn.addEventListener('click', () => {
+  const next = !soundBox.isVoiceEnabled();
+  soundBox.setVoiceEnabled(next);
+  syncVoiceToggleUi();
+  if (next) {
+    soundBox.speak('Spoken prompts are on!');
+  }
+});
+
+els.parentResetAllBtn.addEventListener('click', () => {
+  try {
+    window.localStorage.removeItem(PROGRESS_STORAGE_KEY);
+  } catch {
+    // Ignore storage removal errors
+  }
+  sessionQuestsCompleted = 0;
+  state = createInitialState({ mode: state.mode, difficulty: state.difficulty });
+  roundSnapshotChallenge = state.challenge;
+  saveProgress(state);
+  renderTray();
+  render();
+  closeParentModal();
+});
+
+function showAllDoneModal() {
+  els.allDoneSummary.textContent = `You finished ${sessionQuestsCompleted} puzzles! Great job building!`;
+  els.allDoneMainView.classList.remove('hidden');
+  els.allDoneRestView.classList.add('hidden');
+  els.allDoneModal.classList.remove('hidden');
+}
+
+function advancePuzzleNow() {
   state = nextChallenge(state);
   roundSnapshotChallenge = state.challenge;
   render();
+  if (state.challenge) {
+    soundBox.speak(state.challenge.prompt);
+  }
+  setTimeout(() => {
+    isAdvancingPuzzle = false;
+  }, 260);
 }
+
+function goToNextPuzzle() {
+  if (isAdvancingPuzzle || isRapidActionBlocked(220)) return;
+  isAdvancingPuzzle = true;
+  if (
+    state.mode === 'quest' &&
+    sessionQuestsCompleted > 0 &&
+    sessionQuestsCompleted % SESSION_GOAL_PUZZLES === 0
+  ) {
+    isAdvancingPuzzle = false;
+    showAllDoneModal();
+    return;
+  }
+  advancePuzzleNow();
+}
+
+els.allDoneFinishBtn.addEventListener('click', () => {
+  els.allDoneMainView.classList.add('hidden');
+  els.allDoneRestView.classList.remove('hidden');
+});
+
+els.allDonePlayMoreBtn.addEventListener('click', () => {
+  els.allDoneModal.classList.add('hidden');
+  isAdvancingPuzzle = true;
+  advancePuzzleNow();
+});
+
+els.allDoneResumeBtn.addEventListener('click', () => {
+  els.allDoneModal.classList.add('hidden');
+  isAdvancingPuzzle = true;
+  advancePuzzleNow();
+});
 
 els.nextPuzzleBtn.addEventListener('click', goToNextPuzzle);
 els.winNextBtn.addEventListener('click', goToNextPuzzle);
@@ -1023,6 +1236,8 @@ window.addEventListener('resize', () => {
 });
 
 // Initial boot
+syncSoundToggleUi();
+syncVoiceToggleUi();
 renderTray();
 render();
 
