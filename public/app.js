@@ -669,8 +669,8 @@ function renderParadeGrid() {
 
   const availableHeight =
     areaHeight > 0
-      ? Math.max(120, areaHeight - captionHeight - gridChromeHeight - 16)
-      : Math.max(120, stageHeight - shelfHeight - captionHeight - gridChromeHeight - 36);
+      ? Math.max(64, areaHeight - captionHeight - gridChromeHeight - 16)
+      : Math.max(64, stageHeight - shelfHeight - captionHeight - gridChromeHeight - 36);
   const availableWidth =
     areaWidth > 0
       ? Math.max(140, areaWidth - 44)
@@ -679,7 +679,7 @@ function renderParadeGrid() {
   const gap = window.innerWidth <= 640 ? 6 : 8;
   const maxByHeight = Math.floor((availableHeight - gap * (shape.rows - 1)) / shape.rows);
   const maxByWidth = Math.floor((availableWidth - gap * (shape.cols - 1)) / shape.cols);
-  const cubeSize = Math.max(22, Math.min(82, maxByHeight, maxByWidth));
+  const cubeSize = Math.max(18, Math.min(82, maxByHeight, maxByWidth));
 
   els.cubeBuilderGrid.replaceChildren();
   els.cubeBuilderGrid.style.gap = `${gap}px`;

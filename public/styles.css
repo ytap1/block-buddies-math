@@ -1383,7 +1383,8 @@ button {
   }
 
   .seg-btn {
-    padding: 5px 7px;
+    min-height: 34px;
+    padding: 4px 7px;
     font-size: 0.72rem;
   }
 
@@ -1393,9 +1394,21 @@ button {
   }
 
   .icon-pill {
-    width: 30px;
-    height: 30px;
-    font-size: 0.88rem;
+    min-width: 36px;
+    min-height: 36px;
+    width: 36px;
+    height: 36px;
+    font-size: 0.92rem;
+  }
+
+  .tool-btn {
+    min-height: 36px;
+    padding: 4px 9px;
+  }
+
+  .action-btn {
+    min-height: 38px;
+    padding: 5px 12px;
   }
 
   .hud-panel {
