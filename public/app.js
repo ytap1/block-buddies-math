@@ -16,6 +16,7 @@ import {
   breakBlock,
   clearTower,
   nextChallenge,
+  getSkipCountInfo,
   setMode,
   setDifficulty,
   getCoachFeedback
@@ -83,12 +84,14 @@ function getMathLinkColor(colorId) {
 function getBlockDimensions(value, blockCount) {
   const isMobile = window.innerWidth <= 640;
   const stageHeight = els.towerStage.clientHeight || (isMobile ? 380 : 480);
-  const baseWidth = isMobile ? 182 : 230;
-  const extraWidth = Math.min(value * 5, 42);
-  // Dynamically fit stack height nicely inside the tall maximized stage
-  const availableHeight = Math.max(200, stageHeight - 62);
-  const idealHeight = Math.floor(availableHeight / Math.max(4, Math.min(blockCount + 1, 7)));
-  const height = Math.max(isMobile ? 38 : 44, Math.min(64, idealHeight + Math.min(value, 4)));
+  const baseWidth = isMobile ? 168 : 220;
+  const extraWidth = Math.min(value * 4, 38);
+  // Fit ALL stacked blocks (up to 10 in Free Build) cleanly with zero top clipping
+  const gapAndShadow = 8;
+  const availableHeight = Math.max(200, stageHeight - 54);
+  const divisor = Math.max(4, blockCount);
+  const maxFit = Math.floor((availableHeight - gapAndShadow * divisor) / divisor);
+  const height = Math.max(22, Math.min(58, maxFit));
   return {
     width: `${baseWidth + extraWidth}px`,
     height: `${height}px`
@@ -318,6 +321,7 @@ function setupTrayBlockDrag(btn, value, palette) {
 function renderTower({ animateBlockId = null, settledAboveIndex = null } = {}) {
   els.towerStack.replaceChildren();
   const count = state.blocks.length;
+  const skipInfo = getSkipCountInfo(state.blocks);
   els.emptyTowerHint.classList.toggle('hidden', count > 0);
 
   state.blocks.forEach((block, index) => {
@@ -369,6 +373,15 @@ function renderTower({ animateBlockId = null, settledAboveIndex = null } = {}) {
     breakHint.textContent = `−${block.value}`;
 
     blockBtn.append(face, num, pips, breakHint);
+
+    if (skipInfo) {
+      const skipPin = document.createElement('span');
+      skipPin.className = 'skip-count-pin';
+      skipPin.setAttribute('aria-hidden', 'true');
+      skipPin.textContent = String(skipInfo.sequence[index]);
+      blockBtn.appendChild(skipPin);
+    }
+
     blockBtn.addEventListener('click', () => handleBreakBlock(block.id, blockBtn));
     els.towerStack.appendChild(blockBtn);
   });
@@ -407,6 +420,80 @@ function renderColorSwatches() {
       paradeState = { ...paradeState, selectedColorId: swatch.id };
       soundBox.playStack(2, 2);
       renderColorSwatches();
+    });
+
+    // Support dragging a color swatch directly onto any cube spot in Shapes mode
+    btn.addEventListener('pointerdown', (downEvent) => {
+      if (downEvent.button !== 0 && downEvent.pointerType === 'mouse') return;
+      const startX = downEvent.clientX;
+      const startY = downEvent.clientY;
+      let dragging = false;
+      let ghost = null;
+
+      const onMove = (moveEvent) => {
+        if (!dragging && Math.hypot(moveEvent.clientX - startX, moveEvent.clientY - startY) > 10) {
+          dragging = true;
+          paradeState = { ...paradeState, selectedColorId: swatch.id };
+          ghost = document.createElement('div');
+          ghost.className = 'drag-ghost';
+          ghost.style.width = '48px';
+          ghost.style.height = '48px';
+          ghost.style.setProperty('--block-color', swatch.color);
+          ghost.style.setProperty('--block-shadow', swatch.shadow);
+          ghost.style.setProperty('--block-text', '#ffffff');
+          document.body.appendChild(ghost);
+        }
+        if (dragging && ghost) {
+          ghost.style.left = `${moveEvent.clientX}px`;
+          ghost.style.top = `${moveEvent.clientY}px`;
+        }
+      };
+
+      const cleanup = () => {
+        window.removeEventListener('pointermove', onMove);
+        window.removeEventListener('pointerup', onUp);
+        window.removeEventListener('pointercancel', onCancel);
+        if (ghost) {
+          ghost.remove();
+          ghost = null;
+        }
+      };
+
+      const onUp = (upEvent) => {
+        if (dragging) {
+          const hit = document.elementFromPoint(upEvent.clientX, upEvent.clientY);
+          const cubeBtn = hit && hit.closest ? hit.closest('.mathlink-cube') : null;
+          cleanup();
+          if (cubeBtn && cubeBtn.dataset.index !== undefined) {
+            const idx = Number(cubeBtn.dataset.index);
+            const num = paradeState.activeNumber;
+            const res = toggleParadeCube(paradeState, num, idx, swatch.id);
+            if (res.changed) {
+              paradeState = res.paradeState;
+              if (res.actionType === 'add') {
+                soundBox.playStack(1, getParadeCount(paradeState, num));
+              } else {
+                soundBox.playBreak();
+              }
+              if (res.justCompleted) {
+                state = { ...state, stars: state.stars + 1, streak: state.streak + 1 };
+                setTimeout(() => soundBox.playWin(), 120);
+              }
+              triggerEquationPop();
+              render();
+              return;
+            }
+          }
+          renderColorSwatches();
+          return;
+        }
+        cleanup();
+      };
+
+      const onCancel = () => cleanup();
+      window.addEventListener('pointermove', onMove);
+      window.addEventListener('pointerup', onUp);
+      window.addEventListener('pointercancel', onCancel);
     });
 
     els.colorSwatchBar.appendChild(btn);
@@ -723,6 +810,79 @@ function render(towerOpts = {}) {
 }
 
 // Event Listeners
+// Swipe/drag across the Shapes cube grid to snap (+1) or break (−1) multiple cubes smoothly
+let paradePaintAction = null;
+const paradePaintedIndexes = new Set();
+
+function applyParadeToggle(index, rect, expectedAction = null) {
+  const num = paradeState.activeNumber;
+  const cells = paradeState.shapes[num];
+  if (!cells || index < 0 || index >= cells.length) return;
+  const isFilled = Boolean(cells[index]);
+  if (expectedAction === 'add' && isFilled) return;
+  if (expectedAction === 'subtract' && !isFilled) return;
+
+  const result = toggleParadeCube(paradeState, num, index, paradeState.selectedColorId);
+  if (!result.changed) return;
+
+  paradeState = result.paradeState;
+  if (result.actionType === 'add') {
+    const addedCount = getParadeCount(paradeState, num);
+    soundBox.playStack(1, addedCount);
+    if (rect) {
+      const stageRect = els.towerStage.getBoundingClientRect();
+      spawnFloatingLabel(
+        rect.left - stageRect.left + rect.width / 2,
+        rect.top - stageRect.top + rect.height / 2,
+        '+1',
+        'is-add'
+      );
+    }
+  } else {
+    const removedPalette = getMathLinkColor(result.removedColorId);
+    if (rect) {
+      spawnBreakParticles(rect, removedPalette, 1);
+    }
+    soundBox.playBreak();
+  }
+
+  if (result.justCompleted) {
+    state = { ...state, stars: state.stars + 1, streak: state.streak + 1 };
+    setTimeout(() => soundBox.playWin(), 120);
+  }
+
+  triggerEquationPop();
+  render();
+}
+
+els.cubeBuilderGrid.addEventListener('pointerdown', (e) => {
+  const cubeBtn = e.target && e.target.closest ? e.target.closest('.mathlink-cube') : null;
+  if (!cubeBtn || cubeBtn.dataset.index === undefined) return;
+  const idx = Number(cubeBtn.dataset.index);
+  const num = paradeState.activeNumber;
+  paradePaintAction = paradeState.shapes[num][idx] ? 'subtract' : 'add';
+  paradePaintedIndexes.clear();
+  paradePaintedIndexes.add(idx);
+});
+
+els.cubeBuilderGrid.addEventListener('pointermove', (e) => {
+  if (!paradePaintAction) return;
+  const hit = document.elementFromPoint(e.clientX, e.clientY);
+  const cubeBtn = hit && hit.closest ? hit.closest('.mathlink-cube') : null;
+  if (!cubeBtn || cubeBtn.dataset.index === undefined) return;
+  const idx = Number(cubeBtn.dataset.index);
+  if (paradePaintedIndexes.has(idx)) return;
+  paradePaintedIndexes.add(idx);
+  applyParadeToggle(idx, cubeBtn.getBoundingClientRect(), paradePaintAction);
+});
+
+const stopParadePaint = () => {
+  paradePaintAction = null;
+  paradePaintedIndexes.clear();
+};
+window.addEventListener('pointerup', stopParadePaint);
+window.addEventListener('pointercancel', stopParadePaint);
+
 els.modeQuestBtn.addEventListener('click', () => {
   isParadeMode = false;
   state = setMode(state, 'quest');

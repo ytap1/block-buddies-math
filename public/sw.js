@@ -1,4 +1,4 @@
-const CACHE_NAME = 'block-buddies-v3';
+const CACHE_NAME = 'block-buddies-v4';
 const APP_SHELL = [
   './',
   './index.html',

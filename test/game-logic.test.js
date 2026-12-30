@@ -12,6 +12,7 @@ import {
   getCoachFeedback,
   calculateTotal,
   formatStackExpression,
+  getSkipCountInfo,
   CUBE_SHAPES,
   createParadeState,
   toggleParadeCube,
@@ -131,9 +132,15 @@ test('generateChallenge produces addition, subtraction, and mixed challenges acr
 
 test('enforces max tower height and rejects invalid block numbers', () => {
   let state = createInitialState({
-    mode: 'sandbox',
+    mode: 'quest',
     difficulty: 'sprout',
-    startingValues: [1, 1, 1, 1, 1, 1, 1, 1] // 8 blocks = sprout maxBlocks
+    challenge: {
+      kind: 'add',
+      title: 'Stack Up!',
+      prompt: 'Make 9!',
+      target: 9,
+      startingValues: [1, 1, 1, 1, 1, 1, 1, 1] // 8 blocks = sprout quest maxBlocks
+    }
   });
 
   const fullAttempt = stackBlock(state, 2);
@@ -202,4 +209,37 @@ test('MathLink cube shapes match multi-column layouts and snap/break cubes clean
   parade = clearParadeShape(parade, 9);
   assert.equal(getParadeCount(parade, 9), 0);
   assert.equal(parade.lastAction.equationText, '9 − 9 = 0');
+});
+
+test('getSkipCountInfo detects counting by 2s, 7s, and 9s in Free Build up to 10 blocks', () => {
+  let state = createInitialState({ mode: 'sandbox', difficulty: 'explorer', startingValues: [] });
+  for (let i = 0; i < 7; i += 1) {
+    state = stackBlock(state, 7).state;
+  }
+  const skip7 = getSkipCountInfo(state.blocks);
+  assert.ok(skip7);
+  assert.equal(skip7.step, 7);
+  assert.equal(skip7.count, 7);
+  assert.equal(skip7.total, 49);
+  assert.equal(skip7.multiplicationText, '7 × 7 = 49');
+  assert.equal(skip7.sequenceText, '7, 14, 21, 28, 35, 42, 49');
+
+  const feedback = getCoachFeedback(state);
+  assert.equal(feedback.tone, 'skip');
+  assert.match(feedback.message, /Counting by 7s!/);
+
+  // Mixed blocks should not trigger skip count
+  state = stackBlock(state, 2).state;
+  assert.equal(getSkipCountInfo(state.blocks), null);
+
+  // Free Build allows up to 10 blocks even on Sprout
+  let twos = createInitialState({ mode: 'sandbox', difficulty: 'sprout', startingValues: [] });
+  for (let i = 0; i < 10; i += 1) {
+    const res = stackBlock(twos, 2);
+    assert.equal(res.added, true);
+    twos = res.state;
+  }
+  assert.equal(twos.total, 20);
+  assert.equal(getSkipCountInfo(twos.blocks).multiplicationText, '10 × 2 = 20');
+  assert.equal(stackBlock(twos, 2).added, false);
 });

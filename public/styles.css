@@ -338,6 +338,14 @@ button {
   color: #15803d;
 }
 
+.coach-message.tone-skip {
+  color: #6d28d9;
+  background: #f3e8ff;
+  border: 1.5px solid #d8b4fe;
+  padding: 2px 10px;
+  border-radius: 999px;
+}
+
 .action-btn {
   border: none;
   border-radius: 999px;
@@ -792,6 +800,7 @@ button {
   box-shadow: 0 8px 20px rgba(15, 23, 42, 0.1);
   align-items: center;
   justify-items: center;
+  touch-action: none;
 }
 
 .mathlink-cube {
@@ -1016,6 +1025,26 @@ button {
 .tower-block:focus-visible .break-badge-hint {
   opacity: 1;
   transform: scale(1);
+}
+
+/* Running skip-count total badge (e.g. 7, 14, 21, 28, 35, 42, 49) */
+.skip-count-pin {
+  position: absolute;
+  right: -46px;
+  top: 50%;
+  transform: translateY(-50%);
+  min-width: 34px;
+  text-align: center;
+  background: #ffffff;
+  color: #6d28d9;
+  border: 2px solid #c4b5fd;
+  font-size: 0.78rem;
+  font-weight: 900;
+  padding: 2px 6px;
+  border-radius: 999px;
+  box-shadow: 0 2px 6px rgba(109, 40, 217, 0.16);
+  pointer-events: none;
+  line-height: 1.1;
 }
 
 /* Wooden/Stone Pedestal Base */
@@ -1516,6 +1545,13 @@ button {
     width: 32px;
     height: 32px;
     border-radius: 8px;
+  }
+
+  .skip-count-pin {
+    right: -38px;
+    min-width: 28px;
+    font-size: 0.7rem;
+    padding: 1px 4px;
   }
 
   .swatch-hole {

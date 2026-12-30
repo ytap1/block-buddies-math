@@ -282,6 +282,31 @@ export function formatStackExpression(blocks) {
   return `${blocks.map((b) => b.value).join(' + ')} = ${total}`;
 }
 
+/**
+ * Detects when a kid stacks matching blocks to skip-count (e.g. 7 + 7 + 7 = 21, 3 × 7 = 21).
+ */
+export function getSkipCountInfo(blocks) {
+  if (!blocks || blocks.length < 2) {
+    return null;
+  }
+  const step = blocks[0].value;
+  if (!blocks.every((b) => b.value === step)) {
+    return null;
+  }
+  const count = blocks.length;
+  const sequence = blocks.map((_, idx) => step * (idx + 1));
+  const total = step * count;
+  return {
+    step,
+    count,
+    total,
+    sequence,
+    label: `Counting by ${step}s!`,
+    multiplicationText: `${count} × ${step} = ${total}`,
+    sequenceText: sequence.join(', ')
+  };
+}
+
 function randomInt(min, max, rng = Math.random) {
   return Math.floor(rng() * (max - min + 1)) + min;
 }
@@ -443,12 +468,13 @@ export function createInitialState(options = {}) {
 export function stackBlock(state, rawValue) {
   const value = Number(rawValue);
   const config = DIFFICULTIES[state.difficulty] || DIFFICULTIES.sprout;
+  const maxBlocks = state.mode === 'sandbox' ? 10 : config.maxBlocks;
 
   if (!Number.isInteger(value) || value < 1 || value > 10) {
     return { state, added: false, reason: 'invalid_value' };
   }
 
-  if (state.blocks.length >= config.maxBlocks) {
+  if (state.blocks.length >= maxBlocks) {
     return { state, added: false, reason: 'tower_full' };
   }
 
@@ -679,6 +705,8 @@ export function setDifficulty(state, difficultyId, options = {}) {
 
 export function getCoachFeedback(state) {
   const config = DIFFICULTIES[state.difficulty] || DIFFICULTIES.sprout;
+  const maxBlocks = state.mode === 'sandbox' ? 10 : config.maxBlocks;
+  const skip = getSkipCountInfo(state.blocks);
 
   if (state.mode === 'sandbox') {
     if (state.blocks.length === 0) {
@@ -687,7 +715,13 @@ export function getCoachFeedback(state) {
         message: 'Free Build! Drag or tap blocks below to stack & add!'
       };
     }
-    if (state.blocks.length >= config.maxBlocks) {
+    if (skip) {
+      return {
+        tone: 'skip',
+        message: `${skip.label} ${skip.sequenceText}  (${skip.multiplicationText})`
+      };
+    }
+    if (state.blocks.length >= maxBlocks) {
       return {
         tone: 'warn',
         message: 'Max height reached! Touch any block in the tower to break & subtract!'
