@@ -1,13 +1,13 @@
-const CACHE_NAME = 'block-buddies-v1';
+const CACHE_NAME = 'block-buddies-v2';
 const APP_SHELL = [
-  '/',
-  '/index.html',
-  '/styles.css',
-  '/app.js',
-  '/game-logic.js',
-  '/audio.js',
-  '/manifest.json',
-  '/icon.svg'
+  './',
+  './index.html',
+  './styles.css',
+  './app.js',
+  './game-logic.js',
+  './audio.js',
+  './manifest.json',
+  './icon.svg'
 ];
 
 self.addEventListener('install', (event) => {
@@ -43,7 +43,6 @@ self.addEventListener('fetch', (event) => {
   event.respondWith(
     caches.match(event.request).then((cached) => {
       if (cached) {
-        // Refresh cached copy in background when online
         fetch(event.request)
           .then((response) => {
             if (response && response.ok) {
@@ -62,7 +61,7 @@ self.addEventListener('fetch', (event) => {
           }
           return response;
         })
-        .catch(() => caches.match('/index.html'));
+        .catch(() => caches.match('./index.html'));
     })
   );
 });
