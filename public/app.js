@@ -665,12 +665,12 @@ function renderParadeGrid() {
   const stageWidth = els.towerStage.clientWidth || 360;
   const shelfHeight = els.paradeShelf.offsetHeight || 72;
   const captionHeight = els.paradeShapeCaption.offsetHeight || 30;
-  const gridChromeHeight = 32; // grid padding + border + top stud clearance
+  const gridChromeHeight = 42; // grid padding + border + top stud clearance
 
   const availableHeight =
     areaHeight > 0
-      ? Math.max(64, areaHeight - captionHeight - gridChromeHeight - 16)
-      : Math.max(64, stageHeight - shelfHeight - captionHeight - gridChromeHeight - 36);
+      ? Math.max(56, areaHeight - captionHeight - gridChromeHeight - 16)
+      : Math.max(56, stageHeight - shelfHeight - captionHeight - gridChromeHeight - 36);
   const availableWidth =
     areaWidth > 0
       ? Math.max(140, areaWidth - 44)
