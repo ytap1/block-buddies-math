@@ -852,3 +852,10 @@ window.addEventListener('resize', () => {
 // Initial boot
 renderTray();
 render();
+
+// Register offline-capable PWA service worker (requires HTTPS or localhost)
+if ('serviceWorker' in navigator && window.isSecureContext) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js').catch(() => {});
+  });
+}

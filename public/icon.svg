@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Block Buddies Icon">
+  <defs>
+    <linearGradient id="skyBg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#7dd3fc" />
+      <stop offset="100%" stop-color="#bbf7d0" />
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#skyBg)" />
+
+  <!-- Shadow -->
+  <ellipse cx="256" cy="422" rx="146" ry="20" fill="#15803d" opacity="0.22" />
+
+  <!-- Top-left cube stud -->
+  <rect x="148" y="100" width="52" height="24" rx="8" fill="#7c3aed" />
+  <!-- Top-right cube stud -->
+  <rect x="312" y="100" width="52" height="24" rx="8" fill="#f97316" />
+
+  <!-- Top-left Purple cube -->
+  <rect x="96" y="118" width="152" height="152" rx="28" fill="#5b21b6" />
+  <rect x="96" y="110" width="152" height="148" rx="28" fill="#7c3aed" />
+  <circle cx="172" cy="184" r="34" fill="#4c1d95" />
+
+  <!-- Top-right Orange cube -->
+  <rect x="264" y="118" width="152" height="152" rx="28" fill="#c2410c" />
+  <rect x="264" y="110" width="152" height="148" rx="28" fill="#f97316" />
+  <circle cx="340" cy="184" r="34" fill="#9a3412" />
+
+  <!-- Bottom-left Green cube -->
+  <rect x="96" y="280" width="152" height="144" rx="28" fill="#047857" />
+  <rect x="96" y="272" width="152" height="140" rx="28" fill="#10b981" />
+  <circle cx="172" cy="342" r="34" fill="#065f46" />
+
+  <!-- Bottom-right Yellow cube -->
+  <rect x="264" y="280" width="152" height="144" rx="28" fill="#ca8a04" />
+  <rect x="264" y="272" width="152" height="140" rx="28" fill="#facc15" />
+  <circle cx="340" cy="342" r="34" fill="#a16207" />
+
+  <!-- Cute subtle shine highlights -->
+  <rect x="114" y="124" width="60" height="14" rx="7" fill="#ffffff" opacity="0.32" />
+  <rect x="282" y="124" width="60" height="14" rx="7" fill="#ffffff" opacity="0.32" />
+  <rect x="114" y="286" width="60" height="14" rx="7" fill="#ffffff" opacity="0.32" />
+  <rect x="282" y="286" width="60" height="14" rx="7" fill="#ffffff" opacity="0.32" />
+</svg>

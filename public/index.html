@@ -3,8 +3,14 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#38bdf8" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Block Buddies" />
   <meta name="mobile-web-app-capable" content="yes" />
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+  <link rel="apple-touch-icon" href="/icon.svg" />
   <title>Block Buddies Math — Stack to Add, Touch to Break!</title>
   <link rel="stylesheet" href="/styles.css" />
 </head>
@@ -140,13 +146,13 @@
         </div>
       </div>
 
-      <!-- MathLink Shapes Parade View (3–10 Line-Up) -->
-      <div id="parade-panel" class="parade-panel hidden" aria-label="MathLink Cube Shapes Parade">
+      <!-- Connecting Cube Shapes Parade View (3–10 Line-Up) -->
+      <div id="parade-panel" class="parade-panel hidden" aria-label="Connecting Cube Shapes Parade">
         <div id="parade-shelf" class="parade-shelf" role="tablist" aria-label="Pick a shape from 3 to 10">
           <!-- Mini lined-up shapes render here -->
         </div>
         <div class="parade-builder-area">
-          <div id="cube-builder-grid" class="cube-builder-grid" role="group" aria-label="Snap or break individual MathLink cubes">
+          <div id="cube-builder-grid" class="cube-builder-grid" role="group" aria-label="Snap or break individual connecting cubes">
             <!-- Active multi-column cube grid renders here -->
           </div>
           <div id="parade-shape-caption" class="parade-shape-caption">2 × 2 = 4</div>
@@ -182,7 +188,7 @@
       </div>
 
       <div id="parade-tray" class="parade-tray hidden" aria-label="Choose cube color and actions">
-        <div id="color-swatch-bar" class="color-swatch-bar" role="group" aria-label="MathLink cube colors">
+        <div id="color-swatch-bar" class="color-swatch-bar" role="group" aria-label="Snap cube colors">
           <!-- Color swatches render here -->
         </div>
         <div class="parade-tray-actions">

@@ -43,6 +43,21 @@ test('server serves index.html, static assets, security headers, and blocks trav
   assert.equal(logicRes.statusCode, 200);
   assert.match(logicRes.headers['content-type'] || '', /application\/javascript/);
 
+  const manifestRes = await invokeRequest('GET', '/manifest.json');
+  assert.equal(manifestRes.statusCode, 200);
+  assert.match(manifestRes.headers['content-type'] || '', /application\/json/);
+  const manifest = JSON.parse(manifestRes.body);
+  assert.equal(manifest.display, 'standalone');
+  assert.equal(manifest.short_name, 'Block Buddies');
+
+  const swRes = await invokeRequest('GET', '/sw.js');
+  assert.equal(swRes.statusCode, 200);
+  assert.match(swRes.headers['content-type'] || '', /application\/javascript/);
+
+  const iconRes = await invokeRequest('GET', '/icon.svg');
+  assert.equal(iconRes.statusCode, 200);
+  assert.match(iconRes.headers['content-type'] || '', /image\/svg\+xml/);
+
   // URL-normalized '../' stays confined to public/ (404, never leaks root package.json)
   const normalizedDotDotRes = await invokeRequest('GET', '/%2e%2e/package.json');
   assert.equal(normalizedDotDotRes.statusCode, 404);
