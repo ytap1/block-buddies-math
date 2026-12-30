@@ -1,0 +1,10 @@
+{
+  "name": "block-buddies-math",
+  "version": "1.0.0",
+  "description": "Kid-friendly interactive block stacking and breaking game for learning addition and subtraction",
+  "type": "module",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test test/*.test.js"
+  }
+}

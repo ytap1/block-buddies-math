@@ -1,0 +1,524 @@
+/**
+ * Pure, deterministic game logic for Block Buddies Math.
+ * Shared between browser UI and Node.js unit tests.
+ */
+
+export const BLOCK_PALETTE = {
+  1: { color: '#FF5964', shadow: '#D63843', text: '#FFFFFF', name: 'Coral' },
+  2: { color: '#FF9233', shadow: '#D96E12', text: '#FFFFFF', name: 'Tangerine' },
+  3: { color: '#FFC914', shadow: '#D4A100', text: '#3B2800', name: 'Sunshine' },
+  4: { color: '#3CD070', shadow: '#22A451', text: '#FFFFFF', name: 'Meadow' },
+  5: { color: '#17BEBB', shadow: '#0E9290', text: '#FFFFFF', name: 'Lagoon' },
+  6: { color: '#3886FF', shadow: '#1D64D6', text: '#FFFFFF', name: 'Sky' },
+  7: { color: '#8A5CF6', shadow: '#6839D4', text: '#FFFFFF', name: 'Grape' },
+  8: { color: '#F15BB5', shadow: '#C8378E', text: '#FFFFFF', name: 'Berry' },
+  9: { color: '#70E000', shadow: '#51A800', text: '#1D3B00', name: 'Lime' },
+  10: { color: '#5352ED', shadow: '#3534C2', text: '#FFFFFF', name: 'Indigo' }
+};
+
+export const DIFFICULTIES = {
+  sprout: {
+    id: 'sprout',
+    label: 'Sprout (1–5)',
+    trayValues: [1, 2, 3, 4, 5],
+    minGoal: 3,
+    maxGoal: 10,
+    maxBlocks: 8
+  },
+  explorer: {
+    id: 'explorer',
+    label: 'Explorer (1–7)',
+    trayValues: [1, 2, 3, 4, 5, 6, 7],
+    minGoal: 5,
+    maxGoal: 16,
+    maxBlocks: 9
+  },
+  wiz: {
+    id: 'wiz',
+    label: 'Math Wiz (1–10)',
+    trayValues: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
+    minGoal: 8,
+    maxGoal: 24,
+    maxBlocks: 10
+  }
+};
+
+export const STICKER_REWARDS = [
+  { id: 'star', emoji: '⭐', name: 'Super Star' },
+  { id: 'rocket', emoji: '🚀', name: 'Space Rocket' },
+  { id: 'dino', emoji: '🦕', name: 'Friendly Dino' },
+  { id: 'rainbow', emoji: '🌈', name: 'Bright Rainbow' },
+  { id: 'crown', emoji: '👑', name: 'Golden Crown' },
+  { id: 'robot', emoji: '🤖', name: 'Beep Robot' },
+  { id: 'unicorn', emoji: '🦄', name: 'Magic Unicorn' },
+  { id: 'trophy', emoji: '🏆', name: 'Math Champion' }
+];
+
+export function calculateTotal(blocks) {
+  return blocks.reduce((sum, block) => sum + block.value, 0);
+}
+
+export function formatStackExpression(blocks) {
+  if (!blocks || blocks.length === 0) {
+    return '0';
+  }
+  const total = calculateTotal(blocks);
+  if (blocks.length === 1) {
+    return `${blocks[0].value} = ${total}`;
+  }
+  return `${blocks.map((b) => b.value).join(' + ')} = ${total}`;
+}
+
+function randomInt(min, max, rng = Math.random) {
+  return Math.floor(rng() * (max - min + 1)) + min;
+}
+
+function pickRandom(list, rng = Math.random) {
+  return list[Math.floor(rng() * list.length)];
+}
+
+/**
+ * Generates an engaging addition, subtraction, or mixed puzzle challenge.
+ * Guarantees the goal is solvable using stacking and/or breaking blocks.
+ */
+export function generateChallenge(difficultyId = 'sprout', round = 1, rng = Math.random) {
+  const config = DIFFICULTIES[difficultyId] || DIFFICULTIES.sprout;
+  const cycle = (round - 1) % 3;
+
+  // Cycle 0: Addition focus (empty or small starter block, stack up to target)
+  // Cycle 1: Subtraction focus (tall pre-built tower, touch blocks to break & reduce to target)
+  // Cycle 2: Mixed Build & Break (starter tower where breaking or stacking+breaking works)
+  if (cycle === 0) {
+    const useStarter = round > 1 && rng() > 0.35;
+    const starterVal = useStarter ? pickRandom(config.trayValues.slice(0, 3), rng) : 0;
+    const addCount = randomInt(2, 3, rng);
+    let target = starterVal;
+    for (let i = 0; i < addCount; i += 1) {
+      const candidate = pickRandom(config.trayValues, rng);
+      if (target + candidate <= config.maxGoal) {
+        target += candidate;
+      }
+    }
+    if (target <= starterVal) {
+      target = Math.min(config.maxGoal, starterVal + config.trayValues[1]);
+    }
+    if (target < config.minGoal) {
+      target = config.minGoal;
+    }
+
+    const startingValues = starterVal > 0 ? [starterVal] : [];
+    return {
+      kind: 'add',
+      title: 'Stack Up!',
+      prompt:
+        starterVal > 0
+          ? `Start at ${starterVal} and stack blocks to make ${target}!`
+          : `Stack blocks together to make ${target}!`,
+      target,
+      startingValues
+    };
+  }
+
+  if (cycle === 1) {
+    // Build a solvable subtraction tower: pick 2-3 blocks that sum to target, plus 1-2 extra blocks to break!
+    const keptBlocks = [];
+    const keepCount = randomInt(2, 3, rng);
+    for (let i = 0; i < keepCount; i += 1) {
+      const val = pickRandom(config.trayValues.slice(0, Math.min(5, config.trayValues.length)), rng);
+      if (keptBlocks.reduce((s, n) => s + n, 0) + val <= config.maxGoal) {
+        keptBlocks.push(val);
+      }
+    }
+    if (keptBlocks.length === 0) {
+      keptBlocks.push(config.trayValues[1]);
+    }
+    const target = keptBlocks.reduce((s, n) => s + n, 0);
+
+    const extraCount = round >= 4 ? 2 : 1;
+    const extraBlocks = [];
+    for (let i = 0; i < extraCount; i += 1) {
+      extraBlocks.push(pickRandom(config.trayValues.slice(0, Math.min(5, config.trayValues.length)), rng));
+    }
+
+    // Interleave kept and extra blocks so breaking blocks from anywhere in the tower is fun
+    const startingValues = [...keptBlocks];
+    for (const extra of extraBlocks) {
+      const insertAt = randomInt(0, startingValues.length, rng);
+      startingValues.splice(insertAt, 0, extra);
+    }
+    const startSum = startingValues.reduce((s, n) => s + n, 0);
+
+    return {
+      kind: 'subtract',
+      title: 'Break & Subtract!',
+      prompt: `Tower is ${startSum}! Touch blocks to break them down to ${target}!`,
+      target,
+      startingValues
+    };
+  }
+
+  // Cycle 2: Mixed challenge — start with 2 blocks that don't equal target directly, encouraging add or break+add
+  const target = randomInt(config.minGoal + 1, config.maxGoal, rng);
+  let first = pickRandom(config.trayValues, rng);
+  let second = pickRandom(config.trayValues, rng);
+  if (first + second === target) {
+    second = second < config.trayValues[config.trayValues.length - 1] ? second + 1 : Math.max(1, second - 1);
+  }
+  const startingValues = [first, second];
+  const startSum = first + second;
+
+  return {
+    kind: 'mixed',
+    title: startSum > target ? 'Trim the Tower!' : 'Fix the Tower!',
+    prompt:
+      startSum > target
+        ? `Tower is ${startSum}! Touch a block to subtract or adjust to ${target}!`
+        : `Tower is ${startSum}! Stack (or break) blocks to reach ${target}!`,
+    target,
+    startingValues
+  };
+}
+
+function makeBlocksFromValues(values, startId = 1) {
+  let nextId = startId;
+  return values.map((value) => ({
+    id: `block-${nextId++}`,
+    value
+  }));
+}
+
+export function createInitialState(options = {}) {
+  const difficulty = DIFFICULTIES[options.difficulty] ? options.difficulty : 'sprout';
+  const mode = options.mode === 'sandbox' ? 'sandbox' : 'quest';
+  const rng = options.rng || Math.random;
+
+  const challenge =
+    mode === 'quest'
+      ? options.challenge || generateChallenge(difficulty, 1, rng)
+      : null;
+
+  const startingValues = challenge ? challenge.startingValues : options.startingValues || [2, 3];
+  const blocks = makeBlocksFromValues(startingValues, 1);
+  const total = calculateTotal(blocks);
+
+  return {
+    mode,
+    difficulty,
+    round: 1,
+    stars: 0,
+    streak: 0,
+    unlockedStickers: [],
+    nextBlockNum: blocks.length + 1,
+    blocks,
+    total,
+    challenge,
+    completedChallenge: false,
+    lastAction: {
+      type: 'init',
+      previousTotal: 0,
+      delta: total,
+      newTotal: total,
+      equationText: blocks.length > 0 ? formatStackExpression(blocks) : 'Stack a block to add!',
+      stackExpression: formatStackExpression(blocks)
+    }
+  };
+}
+
+/**
+ * Stacks a new block on top of the tower, adding its number to the total.
+ */
+export function stackBlock(state, rawValue) {
+  const value = Number(rawValue);
+  const config = DIFFICULTIES[state.difficulty] || DIFFICULTIES.sprout;
+
+  if (!Number.isInteger(value) || value < 1 || value > 10) {
+    return { state, added: false, reason: 'invalid_value' };
+  }
+
+  if (state.blocks.length >= config.maxBlocks) {
+    return { state, added: false, reason: 'tower_full' };
+  }
+
+  const previousTotal = state.total;
+  const newBlock = {
+    id: `block-${state.nextBlockNum}`,
+    value
+  };
+  const blocks = [...state.blocks, newBlock];
+  const newTotal = calculateTotal(blocks);
+
+  const equationText =
+    previousTotal === 0
+      ? `${value}`
+      : `${previousTotal} + ${value} = ${newTotal}`;
+
+  const nextState = evaluateProgress({
+    ...state,
+    nextBlockNum: state.nextBlockNum + 1,
+    blocks,
+    total: newTotal,
+    lastAction: {
+      type: 'add',
+      blockId: newBlock.id,
+      previousTotal,
+      delta: value,
+      newTotal,
+      equationText,
+      stackExpression: formatStackExpression(blocks)
+    }
+  });
+
+  return { state: nextState, added: true, block: newBlock };
+}
+
+/**
+ * Breaks a touched block from anywhere in the tower, reducing the total by its number.
+ */
+export function breakBlock(state, blockId) {
+  const index = state.blocks.findIndex((b) => b.id === blockId);
+  if (index === -1) {
+    return { state, broken: false, reason: 'not_found' };
+  }
+
+  const targetBlock = state.blocks[index];
+  const previousTotal = state.total;
+  const blocks = state.blocks.filter((b) => b.id !== blockId);
+  const newTotal = calculateTotal(blocks);
+
+  const equationText = `${previousTotal} − ${targetBlock.value} = ${newTotal}`;
+
+  const nextState = evaluateProgress({
+    ...state,
+    blocks,
+    total: newTotal,
+    lastAction: {
+      type: 'subtract',
+      blockId: targetBlock.id,
+      brokenIndex: index,
+      previousTotal,
+      delta: targetBlock.value,
+      newTotal,
+      equationText,
+      stackExpression: formatStackExpression(blocks)
+    }
+  });
+
+  return { state: nextState, broken: true, removedBlock: targetBlock, removedIndex: index };
+}
+
+export function clearTower(state) {
+  const previousTotal = state.total;
+  return {
+    ...state,
+    blocks: [],
+    total: 0,
+    completedChallenge: state.mode === 'quest' && state.challenge?.target === 0,
+    lastAction: {
+      type: 'clear',
+      previousTotal,
+      delta: previousTotal,
+      newTotal: 0,
+      equationText: previousTotal > 0 ? `${previousTotal} − ${previousTotal} = 0` : '0',
+      stackExpression: '0'
+    }
+  };
+}
+
+function evaluateProgress(state) {
+  if (state.mode !== 'quest' || !state.challenge) {
+    return state;
+  }
+
+  // Already celebrated this round
+  if (state.completedChallenge) {
+    return {
+      ...state,
+      completedChallenge: state.total === state.challenge.target
+    };
+  }
+
+  if (state.total === state.challenge.target) {
+    const stars = state.stars + 1;
+    const streak = state.streak + 1;
+    const unlockedStickers = [...state.unlockedStickers];
+
+    // Unlock a new sticker on every 2nd star (and on the very first star!)
+    const rewardIndex = Math.floor(stars / 2);
+    if (stars === 1 || (stars % 2 === 0 && rewardIndex < STICKER_REWARDS.length)) {
+      const candidate = STICKER_REWARDS[Math.min(unlockedStickers.length, STICKER_REWARDS.length - 1)];
+      if (candidate && !unlockedStickers.includes(candidate.id)) {
+        unlockedStickers.push(candidate.id);
+      }
+    }
+
+    return {
+      ...state,
+      stars,
+      streak,
+      unlockedStickers,
+      completedChallenge: true
+    };
+  }
+
+  return state;
+}
+
+export function nextChallenge(state, options = {}) {
+  const rng = options.rng || Math.random;
+  const nextRound = state.round + 1;
+  const challenge = options.challenge || generateChallenge(state.difficulty, nextRound, rng);
+  const blocks = makeBlocksFromValues(challenge.startingValues, state.nextBlockNum);
+  const total = calculateTotal(blocks);
+
+  return {
+    ...state,
+    mode: 'quest',
+    round: nextRound,
+    nextBlockNum: state.nextBlockNum + blocks.length,
+    blocks,
+    total,
+    challenge,
+    completedChallenge: false,
+    lastAction: {
+      type: 'next_round',
+      previousTotal: 0,
+      delta: total,
+      newTotal: total,
+      equationText: blocks.length > 0 ? formatStackExpression(blocks) : 'Stack a block to add!',
+      stackExpression: formatStackExpression(blocks)
+    }
+  };
+}
+
+export function setMode(state, mode, options = {}) {
+  const nextMode = mode === 'sandbox' ? 'sandbox' : 'quest';
+  if (nextMode === state.mode) {
+    return state;
+  }
+
+  const rng = options.rng || Math.random;
+  if (nextMode === 'sandbox') {
+    return {
+      ...state,
+      mode: 'sandbox',
+      challenge: null,
+      completedChallenge: false
+    };
+  }
+
+  const challenge = options.challenge || generateChallenge(state.difficulty, state.round, rng);
+  const blocks = makeBlocksFromValues(challenge.startingValues, state.nextBlockNum);
+  const total = calculateTotal(blocks);
+
+  return {
+    ...state,
+    mode: 'quest',
+    nextBlockNum: state.nextBlockNum + blocks.length,
+    blocks,
+    total,
+    challenge,
+    completedChallenge: false,
+    lastAction: {
+      type: 'mode_switch',
+      previousTotal: 0,
+      delta: total,
+      newTotal: total,
+      equationText: blocks.length > 0 ? formatStackExpression(blocks) : 'Stack a block to add!',
+      stackExpression: formatStackExpression(blocks)
+    }
+  };
+}
+
+export function setDifficulty(state, difficultyId, options = {}) {
+  if (!DIFFICULTIES[difficultyId]) {
+    return state;
+  }
+  const rng = options.rng || Math.random;
+  if (state.mode === 'sandbox') {
+    return {
+      ...state,
+      difficulty: difficultyId
+    };
+  }
+
+  const challenge = options.challenge || generateChallenge(difficultyId, state.round, rng);
+  const blocks = makeBlocksFromValues(challenge.startingValues, state.nextBlockNum);
+  const total = calculateTotal(blocks);
+
+  return {
+    ...state,
+    difficulty: difficultyId,
+    nextBlockNum: state.nextBlockNum + blocks.length,
+    blocks,
+    total,
+    challenge,
+    completedChallenge: false,
+    lastAction: {
+      type: 'difficulty_switch',
+      previousTotal: 0,
+      delta: total,
+      newTotal: total,
+      equationText: blocks.length > 0 ? formatStackExpression(blocks) : 'Stack a block to add!',
+      stackExpression: formatStackExpression(blocks)
+    }
+  };
+}
+
+export function getCoachFeedback(state) {
+  const config = DIFFICULTIES[state.difficulty] || DIFFICULTIES.sprout;
+
+  if (state.mode === 'sandbox') {
+    if (state.blocks.length === 0) {
+      return {
+        tone: 'info',
+        message: 'Free Build! Drag or tap blocks below to stack & add!'
+      };
+    }
+    if (state.blocks.length >= config.maxBlocks) {
+      return {
+        tone: 'warn',
+        message: 'Max height reached! Touch any block in the tower to break & subtract!'
+      };
+    }
+    return {
+      tone: 'info',
+      message: `Tower equals ${state.total}! Stack more to add, or touch any tower block to break & subtract!`
+    };
+  }
+
+  const target = state.challenge?.target ?? 0;
+  const diff = target - state.total;
+
+  if (diff === 0) {
+    return {
+      tone: 'win',
+      message: `Awesome! You made ${target}! 🎉`
+    };
+  }
+
+  if (diff > 0) {
+    if (state.blocks.length >= config.maxBlocks) {
+      return {
+        tone: 'warn',
+        message: `Tower is full! Touch a small block to break it, then stack a bigger number!`
+      };
+    }
+    return {
+      tone: 'add',
+      message: `Need ${diff} more to reach ${target}! Stack blocks to add!`
+    };
+  }
+
+  const overBy = Math.abs(diff);
+  const exactMatch = state.blocks.find((b) => b.value === overBy);
+  if (exactMatch) {
+    return {
+      tone: 'subtract',
+      message: `Over by ${overBy}! Touch a ${overBy} block in the tower to break it (${state.total} − ${overBy} = ${target})!`
+    };
+  }
+  return {
+    tone: 'subtract',
+    message: `Over by ${overBy}! Touch blocks in the tower to break them and subtract!`
+  };
+}

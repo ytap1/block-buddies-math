@@ -1,0 +1,159 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  createInitialState,
+  stackBlock,
+  breakBlock,
+  clearTower,
+  nextChallenge,
+  setMode,
+  setDifficulty,
+  generateChallenge,
+  getCoachFeedback,
+  calculateTotal,
+  formatStackExpression
+} from '../public/game-logic.js';
+
+test('stacking blocks adds their numbers and formats addition equations', () => {
+  let state = createInitialState({
+    mode: 'sandbox',
+    startingValues: []
+  });
+
+  assert.equal(state.total, 0);
+  assert.equal(state.blocks.length, 0);
+
+  const first = stackBlock(state, 3);
+  assert.equal(first.added, true);
+  state = first.state;
+  assert.equal(state.total, 3);
+  assert.equal(state.lastAction.type, 'add');
+  assert.equal(state.lastAction.equationText, '3');
+
+  const second = stackBlock(state, 4);
+  assert.equal(second.added, true);
+  state = second.state;
+  assert.equal(state.total, 7);
+  assert.equal(state.lastAction.equationText, '3 + 4 = 7');
+  assert.equal(state.lastAction.stackExpression, '3 + 4 = 7');
+
+  const third = stackBlock(state, 2);
+  state = third.state;
+  assert.equal(state.total, 9);
+  assert.equal(state.lastAction.equationText, '7 + 2 = 9');
+  assert.equal(formatStackExpression(state.blocks), '3 + 4 + 2 = 9');
+});
+
+test('touching any block in the stack breaks it and reduces the total (subtraction)', () => {
+  let state = createInitialState({
+    mode: 'sandbox',
+    startingValues: [4, 3, 2]
+  });
+
+  assert.equal(state.total, 9);
+  const middleBlockId = state.blocks[1].id; // value 3
+
+  const broken = breakBlock(state, middleBlockId);
+  assert.equal(broken.broken, true);
+  assert.equal(broken.removedBlock.value, 3);
+  assert.equal(broken.removedIndex, 1);
+
+  state = broken.state;
+  assert.equal(state.total, 6);
+  assert.equal(state.blocks.length, 2);
+  assert.deepEqual(
+    state.blocks.map((b) => b.value),
+    [4, 2]
+  );
+  assert.equal(state.lastAction.type, 'subtract');
+  assert.equal(state.lastAction.equationText, '9 − 3 = 6');
+  assert.equal(state.lastAction.stackExpression, '4 + 2 = 6');
+});
+
+test('overshooting a quest target prompts subtraction hint and breaking block completes quest', () => {
+  let state = createInitialState({
+    mode: 'quest',
+    difficulty: 'sprout',
+    challenge: {
+      kind: 'add',
+      title: 'Stack Up!',
+      prompt: 'Stack blocks together to make 6!',
+      target: 6,
+      startingValues: [2]
+    }
+  });
+
+  // Stack 5 -> total becomes 7 (over by 1)
+  state = stackBlock(state, 5).state;
+  assert.equal(state.total, 7);
+  assert.equal(state.completedChallenge, false);
+
+  // Stack 1 -> total becomes 8, now blocks are [2, 5, 1], over by 2 -> exact block 2 exists!
+  state = stackBlock(state, 1).state;
+  assert.equal(state.total, 8);
+  const hint = getCoachFeedback(state);
+  assert.equal(hint.tone, 'subtract');
+  assert.match(hint.message, /Over by 2! Touch a 2 block/);
+
+  // Touch the 2 block to break it: 8 - 2 = 6 -> wins the quest!
+  const firstBlockId = state.blocks[0].id;
+  state = breakBlock(state, firstBlockId).state;
+  assert.equal(state.total, 6);
+  assert.equal(state.completedChallenge, true);
+  assert.equal(state.stars, 1);
+  assert.equal(state.streak, 1);
+  assert.equal(state.unlockedStickers.length, 1);
+});
+
+test('generateChallenge produces addition, subtraction, and mixed challenges across rounds', () => {
+  const c1 = generateChallenge('sprout', 1, () => 0.4);
+  assert.equal(c1.kind, 'add');
+  assert.ok(c1.target > calculateTotal(c1.startingValues.map((value) => ({ value }))));
+
+  const c2 = generateChallenge('sprout', 2, () => 0.4);
+  assert.equal(c2.kind, 'subtract');
+  const startSum2 = c2.startingValues.reduce((s, n) => s + n, 0);
+  assert.ok(startSum2 > c2.target, 'subtraction challenge starts higher than target');
+
+  const c3 = generateChallenge('explorer', 3, () => 0.5);
+  assert.equal(c3.kind, 'mixed');
+  assert.notEqual(
+    c3.startingValues.reduce((s, n) => s + n, 0),
+    c3.target
+  );
+});
+
+test('enforces max tower height and rejects invalid block numbers', () => {
+  let state = createInitialState({
+    mode: 'sandbox',
+    difficulty: 'sprout',
+    startingValues: [1, 1, 1, 1, 1, 1, 1, 1] // 8 blocks = sprout maxBlocks
+  });
+
+  const fullAttempt = stackBlock(state, 2);
+  assert.equal(fullAttempt.added, false);
+  assert.equal(fullAttempt.reason, 'tower_full');
+
+  const invalidAttempt = stackBlock(clearTower(state), 0);
+  assert.equal(invalidAttempt.added, false);
+  assert.equal(invalidAttempt.reason, 'invalid_value');
+});
+
+test('mode, difficulty switching, and nextChallenge maintain clean game state', () => {
+  let state = createInitialState({ mode: 'quest', difficulty: 'sprout' });
+  state = setMode(state, 'sandbox');
+  assert.equal(state.mode, 'sandbox');
+  assert.equal(state.challenge, null);
+
+  state = setDifficulty(state, 'wiz');
+  assert.equal(state.difficulty, 'wiz');
+
+  state = setMode(state, 'quest');
+  assert.equal(state.mode, 'quest');
+  assert.ok(state.challenge);
+
+  const prevRound = state.round;
+  state = nextChallenge(state);
+  assert.equal(state.round, prevRound + 1);
+  assert.equal(state.completedChallenge, false);
+});

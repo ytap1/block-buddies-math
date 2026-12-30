@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Block Buddies Math — Stack to Add, Touch to Break!</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Bar -->
+    <header class="topbar" aria-label="Game controls">
+      <div class="brand">
+        <span class="brand-icon" aria-hidden="true">🧱</span>
+        <h1 class="brand-title">Block Buddies</h1>
+      </div>
+
+      <div class="topbar-controls">
+        <div class="segmented-group" role="group" aria-label="Game mode">
+          <button type="button" id="mode-quest-btn" class="seg-btn active" aria-pressed="true">
+            🎯 Quests
+          </button>
+          <button type="button" id="mode-sandbox-btn" class="seg-btn" aria-pressed="false">
+            🎨 Free Build
+          </button>
+        </div>
+
+        <div class="segmented-group" role="group" aria-label="Difficulty level">
+          <button type="button" class="seg-btn diff-btn active" data-difficulty="sprout" aria-pressed="true">
+            🌱 1–5
+          </button>
+          <button type="button" class="seg-btn diff-btn" data-difficulty="explorer" aria-pressed="false">
+            🚀 1–7
+          </button>
+          <button type="button" class="seg-btn diff-btn" data-difficulty="wiz" aria-pressed="false">
+            ⚡ 1–10
+          </button>
+        </div>
+
+        <div class="stats-bar">
+          <div class="stat-pill star-pill" title="Stars earned" aria-label="Stars earned">
+            <span aria-hidden="true">⭐</span>
+            <span id="stars-count">0</span>
+          </div>
+          <div class="stat-pill streak-pill" title="Current streak" aria-label="Current streak">
+            <span aria-hidden="true">🔥</span>
+            <span id="streak-count">0</span>
+          </div>
+          <button type="button" id="sound-toggle-btn" class="icon-pill" aria-pressed="true" aria-label="Sound effects on">
+            🔊
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Mission & Live Math Equation Card -->
+    <section class="hud-panel" aria-live="polite">
+      <div class="mission-row">
+        <div class="mission-info">
+          <span id="mission-badge" class="mission-badge">Stack Up!</span>
+          <p id="mission-prompt" class="mission-prompt">Stack blocks together to make 5!</p>
+        </div>
+        <div id="goal-card" class="goal-card">
+          <span class="goal-label">GOAL</span>
+          <span id="goal-value" class="goal-value">5</span>
+        </div>
+      </div>
+
+      <div class="equation-row">
+        <div id="equation-card" class="equation-card tone-init">
+          <span id="equation-action-tag" class="equation-tag">MATH</span>
+          <span id="equation-main" class="equation-main">0</span>
+        </div>
+        <div id="stack-breakdown" class="stack-breakdown">Tower total: 0</div>
+      </div>
+
+      <div class="coach-row">
+        <p id="coach-message" class="coach-message">Tap or drag a block below to stack &amp; add!</p>
+        <div class="coach-actions">
+          <button type="button" id="next-puzzle-btn" class="action-btn next-btn hidden">
+            Next Puzzle ➔
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Interactive Tower Arena -->
+    <main id="tower-stage" class="tower-stage" aria-label="Block tower play area">
+      <!-- Sky Clouds Decoration -->
+      <div class="cloud cloud-1" aria-hidden="true"></div>
+      <div class="cloud cloud-2" aria-hidden="true"></div>
+
+      <!-- Sticker Collection Strip -->
+      <div id="sticker-strip" class="sticker-strip" aria-label="Unlocked stickers"></div>
+
+      <!-- Live Total & Goal Comparison Column -->
+      <aside class="meter-panel" aria-label="Tower total">
+        <div class="total-readout">
+          <span class="total-label">TOTAL</span>
+          <span id="tower-total-value" class="total-number">0</span>
+        </div>
+        <div class="progress-track" aria-hidden="true">
+          <div id="progress-fill" class="progress-fill"></div>
+          <div id="progress-goal-line" class="progress-goal-line">
+            <span class="goal-star-pin">⭐</span>
+          </div>
+        </div>
+      </aside>
+
+      <!-- Block Stack Platform -->
+      <div class="tower-center">
+        <div id="win-banner" class="win-banner hidden" role="status">
+          <span class="win-emoji" aria-hidden="true">🎉</span>
+          <div class="win-copy">
+            <strong id="win-title">Goal Reached!</strong>
+            <span id="win-subtitle">Amazing math building!</span>
+          </div>
+          <button type="button" id="win-next-btn" class="win-next-btn">
+            Next Puzzle ➔
+          </button>
+        </div>
+
+        <div id="tower-stack" class="tower-stack" role="list" aria-label="Stacked blocks — touch any block to break and subtract">
+          <!-- Stacked blocks render here -->
+        </div>
+
+        <div id="empty-tower-hint" class="empty-tower-hint">
+          <span class="hint-arrow" aria-hidden="true">⬇️</span>
+          <span>Tap or drag blocks here to <strong>STACK (+)</strong></span>
+        </div>
+
+        <div class="tower-base" aria-hidden="true">
+          <div class="tower-base-top"></div>
+          <div class="tower-base-body"></div>
+        </div>
+      </div>
+
+      <!-- Particle & Floating Pop Layer -->
+      <div id="fx-layer" class="fx-layer" aria-hidden="true"></div>
+    </main>
+
+    <!-- Bottom Block Tray -->
+    <footer class="tray-panel" aria-label="Number blocks tray">
+      <div class="tray-header">
+        <div class="tray-instructions">
+          <span class="rule-chip add-chip">➕ Tap/Drag tray block = <strong>ADD</strong></span>
+          <span class="rule-chip sub-chip">➖ Touch tower block = <strong>BREAK &amp; SUBTRACT</strong></span>
+        </div>
+        <div class="tray-tools">
+          <button type="button" id="surprise-btn" class="tool-btn hidden" title="Build a random tower to smash!">
+            🎲 Surprise Tower
+          </button>
+          <button type="button" id="reset-round-btn" class="tool-btn" title="Reset current puzzle">
+            🔄 Reset
+          </button>
+          <button type="button" id="clear-tower-btn" class="tool-btn danger-tool" title="Break all blocks">
+            🧹 Clear
+          </button>
+        </div>
+      </div>
+
+      <div id="block-tray" class="block-tray" role="group" aria-label="Choose a number block to stack">
+        <!-- Tray blocks render here -->
+      </div>
+    </footer>
+  </div>
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>
