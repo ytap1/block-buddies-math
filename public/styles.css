@@ -1705,6 +1705,33 @@ button {
   color: #166534;
 }
 
+.insights-card {
+  background: #f8fafc;
+  border: 2px solid #e2e8f0;
+  border-radius: 16px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.insights-summary {
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--ink);
+  line-height: 1.45;
+  white-space: pre-line;
+}
+
+.copy-status {
+  margin: 0;
+  min-height: 16px;
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: #15803d;
+  text-align: center;
+}
+
 .all-done-emoji {
   font-size: 3rem;
   line-height: 1;

@@ -79,6 +79,9 @@ const els = {
   parentGateFeedback: document.getElementById('parent-gate-feedback'),
   parentModalClose: document.getElementById('parent-modal-close'),
   voiceToggleBtn: document.getElementById('voice-toggle-btn'),
+  parentInsightsSummary: document.getElementById('parent-insights-summary'),
+  parentCopyInsightsBtn: document.getElementById('parent-copy-insights-btn'),
+  parentCopyStatus: document.getElementById('parent-copy-status'),
   parentResetAllBtn: document.getElementById('parent-reset-all-btn'),
   parentSettingsClose: document.getElementById('parent-settings-close'),
   allDoneModal: document.getElementById('all-done-modal'),
@@ -91,7 +94,70 @@ const els = {
 };
 
 const PROGRESS_STORAGE_KEY = 'block-buddies-progress';
+const INSIGHTS_STORAGE_KEY = 'block-buddies-insights';
 const SESSION_GOAL_PUZZLES = 5;
+
+function createEmptyInsights() {
+  return {
+    sessions: 0,
+    modes: { quest: 0, parade: 0, sandbox: 0 },
+    questsCompleted: 0,
+    questsOvershot: 0,
+    questsReset: 0,
+    shapesCompleted: 0,
+    allDoneFinished: 0,
+    allDonePlayMore: 0
+  };
+}
+
+function loadInsights() {
+  try {
+    const raw = window.localStorage.getItem(INSIGHTS_STORAGE_KEY);
+    if (!raw) return createEmptyInsights();
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object') return createEmptyInsights();
+    const base = createEmptyInsights();
+    return {
+      sessions: Number.isFinite(parsed.sessions) ? parsed.sessions : 0,
+      modes: {
+        quest: Number.isFinite(parsed.modes?.quest) ? parsed.modes.quest : 0,
+        parade: Number.isFinite(parsed.modes?.parade) ? parsed.modes.parade : 0,
+        sandbox: Number.isFinite(parsed.modes?.sandbox) ? parsed.modes.sandbox : 0
+      },
+      questsCompleted: Number.isFinite(parsed.questsCompleted) ? parsed.questsCompleted : base.questsCompleted,
+      questsOvershot: Number.isFinite(parsed.questsOvershot) ? parsed.questsOvershot : base.questsOvershot,
+      questsReset: Number.isFinite(parsed.questsReset) ? parsed.questsReset : base.questsReset,
+      shapesCompleted: Number.isFinite(parsed.shapesCompleted) ? parsed.shapesCompleted : base.shapesCompleted,
+      allDoneFinished: Number.isFinite(parsed.allDoneFinished) ? parsed.allDoneFinished : base.allDoneFinished,
+      allDonePlayMore: Number.isFinite(parsed.allDonePlayMore) ? parsed.allDonePlayMore : base.allDonePlayMore
+    };
+  } catch {
+    return createEmptyInsights();
+  }
+}
+
+function saveInsights() {
+  try {
+    window.localStorage.setItem(INSIGHTS_STORAGE_KEY, JSON.stringify(insights));
+  } catch {
+    // Ignore storage write errors
+  }
+}
+
+const insights = loadInsights();
+insights.sessions += 1;
+saveInsights();
+
+function renderInsightsSummary() {
+  if (!els.parentInsightsSummary) return;
+  els.parentInsightsSummary.textContent = [
+    `Sessions: ${insights.sessions}`,
+    `Modes — Quests: ${insights.modes.quest} | Shapes: ${insights.modes.parade} | Free: ${insights.modes.sandbox}`,
+    `Quests — Won: ${insights.questsCompleted} | Overshot: ${insights.questsOvershot} | Reset: ${insights.questsReset}`,
+    `Shapes done: ${insights.shapesCompleted}`,
+    `All Done — Stopped: ${insights.allDoneFinished} | Played more: ${insights.allDonePlayMore}`
+  ].join('\n');
+}
 
 function loadProgress() {
   try {
@@ -295,8 +361,14 @@ function handleStackBlock(value) {
   triggerEquationPop();
 
   const spokenEq = formatEquationForSpeech(state.lastAction && state.lastAction.equationText);
+  if (state.mode === 'quest' && state.challenge && state.total > state.challenge.target) {
+    insights.questsOvershot += 1;
+    saveInsights();
+  }
   if (!wasCompleted && state.completedChallenge) {
     sessionQuestsCompleted += 1;
+    insights.questsCompleted += 1;
+    saveInsights();
     saveProgress(state);
     setTimeout(() => soundBox.playWin(), 120);
     soundBox.speak(spokenEq ? `${spokenEq}. Great job!` : `Great job! You made ${state.challenge.target}!`);
@@ -324,6 +396,8 @@ function handleBreakBlock(blockId, buttonEl) {
   const spokenEq = formatEquationForSpeech(state.lastAction && state.lastAction.equationText);
   if (!wasCompleted && state.completedChallenge) {
     sessionQuestsCompleted += 1;
+    insights.questsCompleted += 1;
+    saveInsights();
     saveProgress(state);
     setTimeout(() => soundBox.playWin(), 140);
     soundBox.speak(spokenEq ? `${spokenEq}. Great job!` : `Great job! You made ${state.challenge.target}!`);
@@ -976,6 +1050,8 @@ function applyParadeToggle(index, rect, expectedAction = null) {
   );
   if (result.justCompleted) {
     state = { ...state, stars: state.stars + 1, streak: state.streak + 1 };
+    insights.shapesCompleted += 1;
+    saveInsights();
     saveProgress(state);
     setTimeout(() => soundBox.playWin(), 120);
     soundBox.speak(spokenParadeEq ? `${spokenParadeEq}. Awesome!` : 'Awesome!');
@@ -1017,6 +1093,8 @@ window.addEventListener('pointercancel', stopParadePaint);
 
 els.modeQuestBtn.addEventListener('click', () => {
   isParadeMode = false;
+  insights.modes.quest += 1;
+  saveInsights();
   state = setMode(state, 'quest');
   roundSnapshotChallenge = state.challenge;
   render();
@@ -1024,11 +1102,15 @@ els.modeQuestBtn.addEventListener('click', () => {
 
 els.modeParadeBtn.addEventListener('click', () => {
   isParadeMode = true;
+  insights.modes.parade += 1;
+  saveInsights();
   render();
 });
 
 els.modeSandboxBtn.addEventListener('click', () => {
   isParadeMode = false;
+  insights.modes.sandbox += 1;
+  saveInsights();
   state = setMode(state, 'sandbox');
   render();
 });
@@ -1040,6 +1122,8 @@ els.paradeFillBtn.addEventListener('click', () => {
   soundBox.playWin();
   if (!wasDone) {
     state = { ...state, stars: state.stars + 1, streak: state.streak + 1 };
+    insights.shapesCompleted += 1;
+    saveInsights();
     saveProgress(state);
   }
   triggerEquationPop();
@@ -1083,6 +1167,8 @@ els.soundToggleBtn.addEventListener('click', () => {
 function openParentModal() {
   generateParentGateProblem();
   syncVoiceToggleUi();
+  renderInsightsSummary();
+  if (els.parentCopyStatus) els.parentCopyStatus.textContent = '';
   els.parentGateView.classList.remove('hidden');
   els.parentSettingsView.classList.add('hidden');
   els.parentModal.classList.remove('hidden');
@@ -1096,6 +1182,20 @@ function closeParentModal() {
 els.parentGateBtn.addEventListener('click', openParentModal);
 els.parentModalClose.addEventListener('click', closeParentModal);
 els.parentSettingsClose.addEventListener('click', closeParentModal);
+
+els.parentCopyInsightsBtn.addEventListener('click', async () => {
+  const payload = JSON.stringify({ ...insights, difficulty: state.difficulty }, null, 2);
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      await navigator.clipboard.writeText(payload);
+      els.parentCopyStatus.textContent = 'Copied! Paste anytime to review.';
+    } else {
+      els.parentCopyStatus.textContent = 'Copy unavailable on this browser.';
+    }
+  } catch {
+    els.parentCopyStatus.textContent = 'Could not copy—try again.';
+  }
+});
 
 els.parentMathSubmit.addEventListener('click', () => {
   const guess = Number(els.parentMathInput.value.trim());
@@ -1129,9 +1229,11 @@ els.voiceToggleBtn.addEventListener('click', () => {
 els.parentResetAllBtn.addEventListener('click', () => {
   try {
     window.localStorage.removeItem(PROGRESS_STORAGE_KEY);
+    window.localStorage.removeItem(INSIGHTS_STORAGE_KEY);
   } catch {
     // Ignore storage removal errors
   }
+  Object.assign(insights, createEmptyInsights());
   sessionQuestsCompleted = 0;
   state = createInitialState({ mode: state.mode, difficulty: state.difficulty });
   roundSnapshotChallenge = state.challenge;
@@ -1176,11 +1278,15 @@ function goToNextPuzzle() {
 }
 
 els.allDoneFinishBtn.addEventListener('click', () => {
+  insights.allDoneFinished += 1;
+  saveInsights();
   els.allDoneMainView.classList.add('hidden');
   els.allDoneRestView.classList.remove('hidden');
 });
 
 els.allDonePlayMoreBtn.addEventListener('click', () => {
+  insights.allDonePlayMore += 1;
+  saveInsights();
   els.allDoneModal.classList.add('hidden');
   isAdvancingPuzzle = true;
   advancePuzzleNow();
@@ -1206,6 +1312,8 @@ els.clearTowerBtn.addEventListener('click', () => {
 
 els.resetRoundBtn.addEventListener('click', () => {
   if (state.mode === 'quest' && roundSnapshotChallenge) {
+    insights.questsReset += 1;
+    saveInsights();
     const preserved = {
       stars: state.stars,
       streak: state.streak,
