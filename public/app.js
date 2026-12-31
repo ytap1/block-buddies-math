@@ -267,6 +267,18 @@ function triggerEquationPop() {
   els.equationCard.classList.add('pop');
 }
 
+function formatEquationForSpeech(equationText) {
+  if (!equationText) return '';
+  return String(equationText)
+    .replaceAll('+', ' plus ')
+    .replaceAll('−', ' minus ')
+    .replaceAll('-', ' minus ')
+    .replaceAll('×', ' times ')
+    .replaceAll('=', ' equals ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 function handleStackBlock(value) {
   const wasCompleted = state.completedChallenge;
   const result = stackBlock(state, value);
@@ -282,11 +294,14 @@ function handleStackBlock(value) {
   spawnAddPop(value);
   triggerEquationPop();
 
+  const spokenEq = formatEquationForSpeech(state.lastAction && state.lastAction.equationText);
   if (!wasCompleted && state.completedChallenge) {
     sessionQuestsCompleted += 1;
     saveProgress(state);
     setTimeout(() => soundBox.playWin(), 120);
-    soundBox.speak(`Great job! You made ${state.challenge.target}!`);
+    soundBox.speak(spokenEq ? `${spokenEq}. Great job!` : `Great job! You made ${state.challenge.target}!`);
+  } else if (spokenEq) {
+    soundBox.speak(spokenEq);
   }
 }
 
@@ -306,11 +321,14 @@ function handleBreakBlock(blockId, buttonEl) {
   render({ settledAboveIndex: result.removedIndex });
   triggerEquationPop();
 
+  const spokenEq = formatEquationForSpeech(state.lastAction && state.lastAction.equationText);
   if (!wasCompleted && state.completedChallenge) {
     sessionQuestsCompleted += 1;
     saveProgress(state);
     setTimeout(() => soundBox.playWin(), 140);
-    soundBox.speak(`Great job! You made ${state.challenge.target}!`);
+    soundBox.speak(spokenEq ? `${spokenEq}. Great job!` : `Great job! You made ${state.challenge.target}!`);
+  } else if (spokenEq) {
+    soundBox.speak(spokenEq);
   }
 }
 
@@ -953,9 +971,16 @@ function applyParadeToggle(index, rect, expectedAction = null) {
     soundBox.playBreak();
   }
 
+  const spokenParadeEq = formatEquationForSpeech(
+    paradeState.lastAction && paradeState.lastAction.equationText
+  );
   if (result.justCompleted) {
     state = { ...state, stars: state.stars + 1, streak: state.streak + 1 };
+    saveProgress(state);
     setTimeout(() => soundBox.playWin(), 120);
+    soundBox.speak(spokenParadeEq ? `${spokenParadeEq}. Awesome!` : 'Awesome!');
+  } else if (spokenParadeEq) {
+    soundBox.speak(spokenParadeEq);
   }
 
   triggerEquationPop();

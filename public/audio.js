@@ -28,7 +28,7 @@ function writeBoolPref(key, value) {
 class SoundBox {
   constructor() {
     this.enabled = typeof window !== 'undefined' ? readBoolPref(SOUND_STORAGE_KEY, true) : true;
-    this.voiceEnabled = typeof window !== 'undefined' ? readBoolPref(VOICE_STORAGE_KEY, false) : false;
+    this.voiceEnabled = typeof window !== 'undefined' ? readBoolPref(VOICE_STORAGE_KEY, true) : true;
     this.ctx = null;
   }
 
