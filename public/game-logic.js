@@ -81,70 +81,129 @@ export const CUBE_SHAPES = {
   7: { value: 7, cols: 1, rows: 7, label: '1 × 7' },
   8: { value: 8, cols: 2, rows: 4, label: '2 × 4' },
   9: { value: 9, cols: 3, rows: 3, label: '3 × 3' },
-  10: { value: 10, cols: 2, rows: 5, label: '2 × 5' }
+  10: { value: 10, cols: 2, rows: 5, label: '2 × 5' },
+  tree: {
+    value: 8,
+    cols: 3,
+    rows: 4,
+    label: 'Tree',
+    emoji: '🌲',
+    isPicture: true,
+    mask: [
+      0, 1, 0,
+      1, 1, 1,
+      1, 1, 1,
+      0, 1, 0
+    ]
+  },
+  bird: {
+    value: 9,
+    cols: 5,
+    rows: 3,
+    label: 'Bird',
+    emoji: '🐦',
+    isPicture: true,
+    mask: [
+      0, 0, 1, 1, 0,
+      1, 1, 1, 1, 1,
+      0, 1, 0, 1, 0
+    ]
+  },
+  heart: {
+    value: 11,
+    cols: 5,
+    rows: 4,
+    label: 'Heart',
+    emoji: '❤️',
+    isPicture: true,
+    mask: [
+      0, 1, 0, 1, 0,
+      1, 1, 1, 1, 1,
+      0, 1, 1, 1, 0,
+      0, 0, 1, 0, 0
+    ]
+  }
 };
 
 export const PARADE_NUMBERS = [3, 4, 5, 6, 7, 8, 9, 10];
+export const PARADE_PICTURES = ['tree', 'bird', 'heart'];
+export const PARADE_ALL_SHAPES = [...PARADE_NUMBERS, ...PARADE_PICTURES];
+
+function resolveShapeKey(rawKey) {
+  if (CUBE_SHAPES[rawKey]) {
+    return typeof rawKey === 'string' && /^\d+$/.test(rawKey) ? Number(rawKey) : rawKey;
+  }
+  const asNum = Number(rawKey);
+  if (CUBE_SHAPES[asNum]) return asNum;
+  return null;
+}
 
 export function createParadeState(options = {}) {
   const shapes = {};
-  for (const n of PARADE_NUMBERS) {
-    shapes[n] = new Array(n).fill(null);
+  for (const key of PARADE_ALL_SHAPES) {
+    shapes[key] = new Array(CUBE_SHAPES[key].value).fill(null);
   }
+  const initialKey = resolveShapeKey(options.activeNumber) || 3;
   return {
-    activeNumber: PARADE_NUMBERS.includes(options.activeNumber) ? options.activeNumber : 3,
+    activeNumber: initialKey,
     selectedColorId: options.selectedColorId || 'purple',
     shapes,
     completedNumbers: [],
     lastAction: {
       type: 'init',
-      number: 3,
+      number: initialKey,
       previousTotal: 0,
       newTotal: 0,
       delta: 0,
       equationText: 'Tap empty spots to snap cubes (+1)!',
-      stackExpression: '0 of 3 cubes'
+      stackExpression: `0 of ${CUBE_SHAPES[initialKey].value} cubes`
     }
   };
 }
 
 export function getParadeCount(paradeState, number = paradeState.activeNumber) {
-  const cells = paradeState.shapes[number];
+  const key = resolveShapeKey(number);
+  const cells = key !== null ? paradeState.shapes[key] : null;
   if (!cells) return 0;
   return cells.filter(Boolean).length;
 }
 
 export function selectParadeNumber(paradeState, rawNumber) {
-  const number = Number(rawNumber);
-  if (!CUBE_SHAPES[number]) return paradeState;
-  const count = getParadeCount(paradeState, number);
+  const key = resolveShapeKey(rawNumber);
+  if (key === null) return paradeState;
+  const shape = CUBE_SHAPES[key];
+  const target = shape.value;
+  const count = getParadeCount(paradeState, key);
+  const displayName = shape.isPicture ? `${shape.emoji} ${shape.label}` : String(key);
   return {
     ...paradeState,
-    activeNumber: number,
+    activeNumber: key,
     lastAction: {
       type: 'select',
-      number,
+      number: key,
       previousTotal: count,
       newTotal: count,
       delta: 0,
       equationText:
-        count === number
-          ? `${number} is complete! Tap any cube to break (−1)!`
-          : `${count} of ${number}`,
-      stackExpression: `${CUBE_SHAPES[number].label} shape (${count} / ${number} cubes)`
+        count === target
+          ? `${displayName} is complete! Tap any cube to break (−1)!`
+          : `${count} of ${target}`,
+      stackExpression: `${shape.label} shape (${count} / ${target} cubes)`
     }
   };
 }
 
 export function toggleParadeCube(paradeState, rawNumber, rawIndex, colorId = paradeState.selectedColorId) {
-  const number = Number(rawNumber);
+  const key = resolveShapeKey(rawNumber);
   const index = Number(rawIndex);
-  const cells = paradeState.shapes[number];
+  const cells = key !== null ? paradeState.shapes[key] : null;
   if (!cells || !Number.isInteger(index) || index < 0 || index >= cells.length) {
     return { paradeState, changed: false };
   }
+  const shape = CUBE_SHAPES[key];
+  const target = shape.value;
 
-  const prevCount = getParadeCount(paradeState, number);
+  const prevCount = getParadeCount(paradeState, key);
   const nextCells = [...cells];
   const wasFilled = Boolean(nextCells[index]);
   let actionType;
@@ -172,30 +231,30 @@ export function toggleParadeCube(paradeState, rawNumber, rawIndex, colorId = par
 
   const nextShapes = {
     ...paradeState.shapes,
-    [number]: nextCells
+    [key]: nextCells
   };
 
   const completedNumbers = new Set(paradeState.completedNumbers);
-  const justCompleted = !completedNumbers.has(number) && newCount === number;
-  if (newCount === number) {
-    completedNumbers.add(number);
+  const justCompleted = !completedNumbers.has(key) && newCount === target;
+  if (newCount === target) {
+    completedNumbers.add(key);
   }
 
   const nextState = {
     ...paradeState,
-    activeNumber: number,
+    activeNumber: key,
     shapes: nextShapes,
-    completedNumbers: PARADE_NUMBERS.filter((n) => completedNumbers.has(n)),
+    completedNumbers: PARADE_ALL_SHAPES.filter((n) => completedNumbers.has(n)),
     lastAction: {
       type: actionType,
-      number,
+      number: key,
       index,
       colorId: newColorId,
       previousTotal: prevCount,
       newTotal: newCount,
       delta,
       equationText,
-      stackExpression: `${CUBE_SHAPES[number].label} shape (${newCount} / ${number} cubes)`
+      stackExpression: `${shape.label} shape (${newCount} / ${target} cubes)`
     }
   };
 
@@ -209,60 +268,64 @@ export function toggleParadeCube(paradeState, rawNumber, rawIndex, colorId = par
 }
 
 export function fillParadeShape(paradeState, rawNumber = paradeState.activeNumber, rng = Math.random) {
-  const number = Number(rawNumber);
-  if (!CUBE_SHAPES[number]) return paradeState;
-  const prevCount = getParadeCount(paradeState, number);
+  const key = resolveShapeKey(rawNumber);
+  if (key === null) return paradeState;
+  const shape = CUBE_SHAPES[key];
+  const target = shape.value;
+  const prevCount = getParadeCount(paradeState, key);
 
-  const nextCells = new Array(number).fill(null).map((_, idx) => {
+  const nextCells = new Array(target).fill(null).map((_, idx) => {
     const color = MATHLINK_COLORS[Math.floor((rng() * MATHLINK_COLORS.length + idx) % MATHLINK_COLORS.length)];
     return color.id;
   });
 
   const completedNumbers = new Set(paradeState.completedNumbers);
-  completedNumbers.add(number);
+  completedNumbers.add(key);
 
   return {
     ...paradeState,
-    activeNumber: number,
+    activeNumber: key,
     shapes: {
       ...paradeState.shapes,
-      [number]: nextCells
+      [key]: nextCells
     },
-    completedNumbers: PARADE_NUMBERS.filter((n) => completedNumbers.has(n)),
+    completedNumbers: PARADE_ALL_SHAPES.filter((n) => completedNumbers.has(n)),
     lastAction: {
       type: 'add',
-      number,
+      number: key,
       previousTotal: prevCount,
-      newTotal: number,
-      delta: number - prevCount,
+      newTotal: target,
+      delta: target - prevCount,
       equationText:
         prevCount === 0
-          ? `${number} cubes snapped!`
-          : `${prevCount} + ${Math.max(0, number - prevCount)} = ${number}`,
-      stackExpression: `${CUBE_SHAPES[number].label} shape (${number} / ${number} cubes)`
+          ? `${target} cubes snapped!`
+          : `${prevCount} + ${Math.max(0, target - prevCount)} = ${target}`,
+      stackExpression: `${shape.label} shape (${target} / ${target} cubes)`
     }
   };
 }
 
 export function clearParadeShape(paradeState, rawNumber = paradeState.activeNumber) {
-  const number = Number(rawNumber);
-  if (!CUBE_SHAPES[number]) return paradeState;
-  const prevCount = getParadeCount(paradeState, number);
+  const key = resolveShapeKey(rawNumber);
+  if (key === null) return paradeState;
+  const shape = CUBE_SHAPES[key];
+  const target = shape.value;
+  const prevCount = getParadeCount(paradeState, key);
   return {
     ...paradeState,
-    activeNumber: number,
+    activeNumber: key,
     shapes: {
       ...paradeState.shapes,
-      [number]: new Array(number).fill(null)
+      [key]: new Array(target).fill(null)
     },
     lastAction: {
       type: 'clear',
-      number,
+      number: key,
       previousTotal: prevCount,
       newTotal: 0,
       delta: prevCount,
       equationText: prevCount > 0 ? `${prevCount} − ${prevCount} = 0` : '0',
-      stackExpression: `${CUBE_SHAPES[number].label} shape (0 / ${number} cubes)`
+      stackExpression: `${shape.label} shape (0 / ${target} cubes)`
     }
   };
 }

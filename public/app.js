@@ -5,6 +5,8 @@ import {
   MATHLINK_COLORS,
   CUBE_SHAPES,
   PARADE_NUMBERS,
+  PARADE_PICTURES,
+  PARADE_ALL_SHAPES,
   createInitialState,
   createParadeState,
   getParadeCount,
@@ -250,15 +252,23 @@ function getMathLinkColor(colorId) {
 
 function getBlockDimensions(value, blockCount) {
   const isMobile = window.innerWidth <= 640;
-  const stageHeight = els.towerStage.clientHeight || (isMobile ? 380 : 480);
+  // Measure towerCenter (inside stage padding), not towerStage (which includes header/tray padding)
+  const centerHeight = els.towerCenter ? els.towerCenter.clientHeight : 0;
+  const stageStyle = window.getComputedStyle(els.towerStage);
+  const padTop = parseFloat(stageStyle.paddingTop) || 0;
+  const padBottom = parseFloat(stageStyle.paddingBottom) || 0;
+  const innerStageHeight = Math.max(200, (els.towerStage.clientHeight || 560) - padTop - padBottom);
+  const usableHeight = centerHeight > 120 ? centerHeight : innerStageHeight;
+
   const baseWidth = isMobile ? 168 : 220;
   const extraWidth = Math.min(value * 4, 38);
-  // Fit ALL stacked blocks (up to 10 in Free Build) cleanly with zero top clipping
-  const gapAndShadow = 8;
-  const availableHeight = Math.max(200, stageHeight - 54);
-  const divisor = Math.max(4, blockCount);
-  const maxFit = Math.floor((availableHeight - gapAndShadow * divisor) / divisor);
-  const height = Math.max(22, Math.min(58, maxFit));
+  // Reserve room for the tower base (~28px), top stud (~6px), and gaps between stacked blocks
+  const gapPx = 6;
+  const baseAndStuds = 40;
+  const count = Math.max(1, blockCount);
+  const divisor = Math.max(4, count);
+  const maxFit = Math.floor((usableHeight - baseAndStuds - gapPx * Math.max(0, count - 1)) / divisor);
+  const height = Math.max(20, Math.min(58, maxFit));
   return {
     width: `${baseWidth + extraWidth}px`,
     height: `${height}px`
@@ -701,51 +711,76 @@ function renderColorSwatches() {
 
 function renderParadeShelf() {
   els.paradeShelf.replaceChildren();
-  for (const num of PARADE_NUMBERS) {
-    const shape = CUBE_SHAPES[num];
-    const cells = paradeState.shapes[num];
-    const filledCount = getParadeCount(paradeState, num);
-    const isComplete = filledCount === num;
-    const isActive = paradeState.activeNumber === num;
+
+  const addShapeButton = (key) => {
+    const shape = CUBE_SHAPES[key];
+    const target = shape.value;
+    const cells = paradeState.shapes[key];
+    const filledCount = getParadeCount(paradeState, key);
+    const isComplete = filledCount === target;
+    const isActive = paradeState.activeNumber === key;
 
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = `parade-mini-btn${isActive ? ' active' : ''}${isComplete ? ' done' : ''}`;
     btn.setAttribute('role', 'tab');
     btn.setAttribute('aria-selected', String(isActive));
-    btn.setAttribute('aria-label', `Shape ${num} (${shape.label}), ${filledCount} of ${num} filled`);
+    btn.setAttribute('aria-label', `${shape.isPicture ? shape.label : `Shape ${key}`} (${shape.label}), ${filledCount} of ${target} filled`);
 
     const miniGrid = document.createElement('div');
     miniGrid.className = 'parade-mini-grid';
-    miniGrid.style.gridTemplateColumns = `repeat(${shape.cols}, 7px)`;
+    const dotSize = shape.cols >= 5 ? 5 : 7;
+    miniGrid.style.gridTemplateColumns = `repeat(${shape.cols}, ${dotSize}px)`;
 
-    for (let i = 0; i < num; i += 1) {
+    const totalSlots = shape.mask ? shape.mask.length : target;
+    let cellIdx = 0;
+    for (let i = 0; i < totalSlots; i += 1) {
       const dot = document.createElement('span');
-      const colorId = cells[i];
-      dot.className = `parade-mini-dot${colorId ? ' filled' : ''}`;
-      if (colorId) {
-        dot.style.background = getMathLinkColor(colorId).color;
+      dot.style.width = `${dotSize}px`;
+      dot.style.height = `${dotSize}px`;
+      if (shape.mask && shape.mask[i] === 0) {
+        dot.className = 'parade-mini-dot spacer';
+      } else {
+        const colorId = cells[cellIdx];
+        cellIdx += 1;
+        dot.className = `parade-mini-dot${colorId ? ' filled' : ''}`;
+        if (colorId) {
+          dot.style.background = getMathLinkColor(colorId).color;
+        }
       }
       miniGrid.appendChild(dot);
     }
 
     const label = document.createElement('span');
     label.className = 'parade-mini-label';
-    label.textContent = isComplete ? `${num}⭐` : String(num);
+    const baseLabel = shape.isPicture ? shape.emoji : String(key);
+    label.textContent = isComplete ? `${baseLabel}⭐` : baseLabel;
 
     btn.append(miniGrid, label);
     btn.addEventListener('click', () => {
-      paradeState = selectParadeNumber(paradeState, num);
-      soundBox.playStack(num, 1);
+      paradeState = selectParadeNumber(paradeState, key);
+      soundBox.playStack(Math.min(10, target), 1);
       render();
     });
     els.paradeShelf.appendChild(btn);
+  };
+
+  for (const num of PARADE_NUMBERS) {
+    addShapeButton(num);
+  }
+  const divider = document.createElement('div');
+  divider.className = 'parade-shelf-divider';
+  divider.setAttribute('aria-hidden', 'true');
+  els.paradeShelf.appendChild(divider);
+  for (const pic of PARADE_PICTURES) {
+    addShapeButton(pic);
   }
 }
 
 function renderParadeGrid() {
   const num = paradeState.activeNumber;
   const shape = CUBE_SHAPES[num];
+  const target = shape.value;
   const cells = paradeState.shapes[num];
   const filledCount = getParadeCount(paradeState, num);
 
@@ -778,7 +813,22 @@ function renderParadeGrid() {
   els.cubeBuilderGrid.style.gridTemplateColumns = `repeat(${shape.cols}, ${cubeSize}px)`;
   els.cubeBuilderGrid.style.setProperty('--cube-size', `${cubeSize}px`);
 
-  cells.forEach((colorId, index) => {
+  const totalSlots = shape.mask ? shape.mask.length : target;
+  let cellIdx = 0;
+
+  for (let slot = 0; slot < totalSlots; slot += 1) {
+    if (shape.mask && shape.mask[slot] === 0) {
+      const spacer = document.createElement('div');
+      spacer.className = 'mathlink-cube spacer';
+      spacer.setAttribute('aria-hidden', 'true');
+      els.cubeBuilderGrid.appendChild(spacer);
+      continue;
+    }
+
+    const index = cellIdx;
+    const colorId = cells[index];
+    cellIdx += 1;
+
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.dataset.index = String(index);
@@ -833,9 +883,11 @@ function renderParadeGrid() {
     });
 
     els.cubeBuilderGrid.appendChild(btn);
-  });
+  }
 
-  els.paradeShapeCaption.textContent = `${shape.label} = ${num} (${filledCount} / ${num})`;
+  els.paradeShapeCaption.textContent = shape.isPicture
+    ? `${shape.emoji} ${shape.label} (${filledCount} / ${target})`
+    : `${shape.label} = ${target} (${filledCount} / ${target})`;
 }
 
 function renderHud() {
@@ -874,16 +926,22 @@ function renderHud() {
   if (isParadeMode) {
     const num = paradeState.activeNumber;
     const shape = CUBE_SHAPES[num];
+    const target = shape.value;
     const count = getParadeCount(paradeState, num);
-    const done = count === num;
+    const done = count === target;
+    const displayName = shape.isPicture ? `${shape.emoji} ${shape.label}` : String(num);
 
-    els.missionBadge.textContent = `Cube Line-Up • ${shape.label}`;
+    els.missionBadge.textContent = shape.isPicture
+      ? `Picture • ${shape.emoji} ${shape.label}`
+      : `Cube Line-Up • ${shape.label}`;
     els.missionBadge.className = 'mission-badge kind-parade';
     els.missionPrompt.textContent = done
-      ? `${num} is complete! Tap any cube to break it off (−1)!`
-      : `Snap cubes to build ${num} in a ${shape.label} shape!`;
+      ? `${displayName} is complete! Tap any cube to break it off (−1)!`
+      : shape.isPicture
+        ? `Snap ${target} cubes to build the ${shape.label}!`
+        : `Snap cubes to build ${num} in a ${shape.label} shape!`;
     els.goalCard.classList.remove('hidden');
-    els.goalValue.textContent = String(num);
+    els.goalValue.textContent = String(target);
     els.resetRoundBtn.classList.add('hidden');
     els.surpriseBtn.classList.add('hidden');
     els.clearTowerBtn.classList.add('hidden');
@@ -904,11 +962,11 @@ function renderHud() {
     els.equationMain.textContent = pAction.equationText;
     els.stackBreakdown.textContent = pAction.stackExpression;
 
-    const needed = num - count;
+    const needed = target - count;
     els.coachMessage.className = `coach-message tone-${done ? 'win' : 'add'}`;
     els.coachMessage.textContent = done
-      ? `Awesome ${shape.label} buddy! Pick another number above or tap cubes to subtract!`
-      : `Need ${needed} more ${needed === 1 ? 'cube' : 'cubes'} to fill ${num}!`;
+      ? `Awesome ${shape.label} buddy! Pick another shape above or tap cubes to subtract!`
+      : `Need ${needed} more ${needed === 1 ? 'cube' : 'cubes'} to fill ${displayName}!`;
     return;
   }
 
@@ -1141,10 +1199,10 @@ els.paradeClearBtn.addEventListener('click', () => {
 });
 
 els.paradeNextBtn.addEventListener('click', () => {
-  const idx = PARADE_NUMBERS.indexOf(paradeState.activeNumber);
-  const nextNum = PARADE_NUMBERS[(idx + 1) % PARADE_NUMBERS.length];
-  paradeState = selectParadeNumber(paradeState, nextNum);
-  soundBox.playStack(nextNum, 1);
+  const idx = PARADE_ALL_SHAPES.indexOf(paradeState.activeNumber);
+  const nextKey = PARADE_ALL_SHAPES[(idx + 1) % PARADE_ALL_SHAPES.length];
+  paradeState = selectParadeNumber(paradeState, nextKey);
+  soundBox.playStack(Math.min(10, CUBE_SHAPES[nextKey].value), 1);
   render();
 });
 

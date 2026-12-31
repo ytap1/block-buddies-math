@@ -243,3 +243,35 @@ test('getSkipCountInfo detects counting by 2s, 7s, and 9s in Free Build up to 10
   assert.equal(getSkipCountInfo(twos.blocks).multiplicationText, '10 × 2 = 20');
   assert.equal(stackBlock(twos, 2).added, false);
 });
+
+test('picture shapes (tree, bird, heart) have valid masks and support snapping/clearing', () => {
+  for (const key of ['tree', 'bird', 'heart']) {
+    const shape = CUBE_SHAPES[key];
+    assert.equal(shape.isPicture, true);
+    assert.equal(shape.mask.length, shape.cols * shape.rows);
+    const ones = shape.mask.filter((v) => v === 1).length;
+    assert.equal(ones, shape.value);
+  }
+
+  let parade = createParadeState({ activeNumber: 'tree', selectedColorId: 'teal' });
+  assert.equal(parade.activeNumber, 'tree');
+  assert.equal(getParadeCount(parade, 'tree'), 0);
+
+  for (let i = 0; i < CUBE_SHAPES.tree.value; i += 1) {
+    const res = toggleParadeCube(parade, 'tree', i, 'teal');
+    assert.equal(res.changed, true);
+    parade = res.paradeState;
+    if (i === CUBE_SHAPES.tree.value - 1) {
+      assert.equal(res.justCompleted, true);
+    }
+  }
+  assert.equal(getParadeCount(parade, 'tree'), 8);
+  assert.ok(parade.completedNumbers.includes('tree'));
+
+  parade = clearParadeShape(parade, 'tree');
+  assert.equal(getParadeCount(parade, 'tree'), 0);
+
+  parade = fillParadeShape(parade, 'heart', () => 0.5);
+  assert.equal(getParadeCount(parade, 'heart'), 11);
+  assert.ok(parade.completedNumbers.includes('heart'));
+});
