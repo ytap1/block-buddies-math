@@ -1164,7 +1164,16 @@ els.soundToggleBtn.addEventListener('click', () => {
   syncSoundToggleUi();
 });
 
+function renderScreenInfo() {
+  const el = document.getElementById('parent-screen-info');
+  if (!el) return;
+  const standalone = window.matchMedia('(display-mode: standalone)').matches ? 'installed app' : 'browser tab';
+  const orient = window.innerWidth >= window.innerHeight ? 'landscape' : 'portrait';
+  el.textContent = `Screen: ${window.innerWidth}×${window.innerHeight} (${orient}), pixel ratio ${window.devicePixelRatio}, ${standalone}`;
+}
+
 function openParentModal() {
+  renderScreenInfo();
   generateParentGateProblem();
   syncVoiceToggleUi();
   renderInsightsSummary();

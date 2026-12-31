@@ -6,6 +6,9 @@ A zero-dependency, kid-friendly interactive web game teaching addition and subtr
 - **Touching stacked blocks** breaks them into colorful shards, settles upper blocks down, and reduces the total while showing the subtraction equation.
 - Includes **Quests Mode** (guided addition, subtraction, and mixed puzzles with stars, streaks, and unlockable stickers across 3 age levels: `1–5`, `1–7`, `1–10`) and **Free Build Mode**.
 
+## Testing
+See `TESTING.md`. Primary device: son's Honor tablet, landscape, installed PWA. Tablet first, phone second. Kid playtest notes outrank agent opinions.
+
 ## Commands
 - **Run tests**: `npm test` (runs built-in `node:test` suites in `test/*.test.js`)
 - **Start server**: `npm start` (defaults to `HOST=127.0.0.1` and `PORT=3000`)
